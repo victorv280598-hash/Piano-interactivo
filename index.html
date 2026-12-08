@@ -26,7 +26,7 @@
   .card h2{font-size:.92rem;color:var(--accent);margin-bottom:10px;border-bottom:1px solid var(--border);padding-bottom:6px}
   .control-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px;font-size:.8rem}
   label{color:var(--muted);display:flex;flex-direction:column;gap:3px;flex:1;min-width:90px}
-  select,input[type=range],input[type=number]{background:var(--panel-alt);border:1px solid var(--border);color:var(--text);padding:5px 8px;border-radius:6px;font-size:.8rem}
+  select,input[type=range],input[type=number],input[type=text]{background:var(--panel-alt);border:1px solid var(--border);color:var(--text);padding:5px 8px;border-radius:6px;font-size:.8rem}
   button{background:var(--panel-alt);border:1px solid var(--border);color:var(--text);padding:6px 11px;border-radius:6px;cursor:pointer;font-size:.8rem;font-weight:500}
   button:hover{border-color:var(--accent)}
   button.primary{background:var(--accent);color:#05080f;border-color:var(--accent);font-weight:700}
@@ -38,7 +38,11 @@
   .tel-box span{display:block;font-size:.65rem;color:var(--muted)}
   .tel-box strong{color:var(--accent);font-size:.85rem}
   .seq-list{max-height:140px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;margin-top:8px}
-  .seq-item{background:var(--panel-alt);padding:6px 10px;border-radius:6px;font-size:.78rem;display:flex;justify-content:space-between}
+  .seq-item{background:var(--panel-alt);padding:6px 10px;border-radius:6px;font-size:.78rem;display:flex;justify-content:space-between;align-items:center;gap:6px;cursor:pointer}
+  .seq-item.playing{outline:2px solid var(--accent);background:#12324a}
+  .seq-btns{display:flex;gap:3px}
+  .seq-btns button{padding:2px 7px;font-size:.72rem}
+  .seq-status{font-size:.75rem;color:var(--muted);margin-top:6px}
 </style>
 </head>
 <body>
@@ -171,13 +175,81 @@
           <option value="satie">Satie (Gymnopédie)</option>
         </select>
       </label>
+      <button id="loadPresetSeqBtn">Cargar Progresión</button>
     </div>
     <div class="control-row">
-      <button id="loadPresetSeqBtn">Cargar Progresión</button>
+      <label>Raíz
+        <select id="chordRoot">
+          <option value="0">C</option><option value="1">C#</option><option value="2">D</option>
+          <option value="3">D#</option><option value="4">E</option><option value="5">F</option>
+          <option value="6">F#</option><option value="7">G</option><option value="8">G#</option>
+          <option value="9">A</option><option value="10">A#</option><option value="11">B</option>
+        </select>
+      </label>
+      <label>Octava<input type="number" id="chordOctave" value="4" min="0" max="9"></label>
+      <label>Tipo de acorde
+        <select id="chordType">
+          <option value="single">Nota sola</option>
+          <option value="major" selected>Mayor</option>
+          <option value="minor">Menor</option>
+          <option value="dim">Disminuido</option>
+          <option value="aug">Aumentado</option>
+          <option value="sus2">Sus2</option>
+          <option value="sus4">Sus4</option>
+          <option value="dom7">7 (dominante)</option>
+          <option value="maj7">Maj7</option>
+          <option value="min7">m7</option>
+          <option value="m7b5">m7♭5</option>
+          <option value="add9">Add9</option>
+        </select>
+      </label>
+      <label>Inversión
+        <select id="chordInversion">
+          <option value="0">Fundamental</option>
+          <option value="1">1ª inversión</option>
+          <option value="2">2ª inversión</option>
+          <option value="3">3ª inversión</option>
+        </select>
+      </label>
+      <label>Duración (pulsos)
+        <select id="stepBeats">
+          <option value="0.5">0.5</option>
+          <option value="1">1</option>
+          <option value="2" selected>2</option>
+          <option value="3">3</option>
+          <option value="4">4</option>
+          <option value="6">6</option>
+          <option value="8">8</option>
+        </select>
+      </label>
+    </div>
+    <div class="control-row">
+      <button id="previewChordBtn">Escuchar acorde</button>
+      <button id="addChordBtn" class="primary">+ Agregar acorde</button>
+      <button id="addActiveBtn">+ Notas sonando</button>
+      <button id="addRestBtn">+ Silencio</button>
+      <button id="captureBtn">Capturar del piano: No</button>
+    </div>
+    <div class="control-row">
       <button id="playSeqBtn" class="primary">▶ Reproducir</button>
+      <button id="stopSeqBtn">■ Detener</button>
       <button id="loopSeqBtn">Bucle: No</button>
       <button id="clearSeqBtn">Limpiar</button>
     </div>
+    <div class="control-row">
+      <label>Nombre de la secuencia<input type="text" id="seqName" placeholder="Mi secuencia"></label>
+      <button id="saveSeqBtn">Guardar</button>
+      <label>Guardadas
+        <select id="savedSeqs"><option value="">— Ninguna —</option></select>
+      </label>
+      <button id="loadSeqBtn">Cargar</button>
+      <button id="deleteSeqBtn">Borrar guardada</button>
+    </div>
+    <div class="control-row">
+      <button id="exportSeqBtn">Exportar JSON</button>
+      <label style="flex:0 1 auto">Importar JSON<input type="file" id="importSeqFile" accept=".json,application/json"></label>
+    </div>
+    <div class="seq-status" id="seqStatus">Sin pasos. Agrega acordes, captura notas del piano o carga una progresión.</div>
     <div class="seq-list" id="seqList"></div>
   </div>
 </div>
@@ -283,6 +355,9 @@ function noteOn(midi) {
   osc.connect(filter); filter.connect(env); env.connect(masterGain);
   osc.start(now);
   activeNotes.set(midi, { osc, env, lfo, freq });
+  if (typeof seqCapture !== 'undefined' && seqCapture && !seqPlaying) {
+    addStep(noteName(midi), [midi], parseFloat(document.getElementById('stepBeats').value) || 1);
+  }
   const el = keyElements.get(midi);
   if (el) el.classList.add('active');
   updateLiveDisplay();
@@ -348,6 +423,7 @@ document.getElementById('labPreset').onchange = function() {
 };
 
 let sequence = [], seqTimer = null, isLooping = false;
+let seqCapture = false, seqPlaying = false, seqStepTimeouts = [];
 const CLASSICAL_WORKS = {
   debussy: [
     { name: 'D#m (Fund)', midis: [51, 54, 58], beats: 4 },
@@ -370,40 +446,220 @@ const CLASSICAL_WORKS = {
     { name: 'D Maj7', midis: [49, 54, 57, 61], beats: 4 }
   ]
 };
-function renderSequence() {
-  document.getElementById('seqList').innerHTML = sequence.map((ev, i) =>
-    `<div class="seq-item"><span><strong>#${i+1}</strong> ${ev.name}</span><span>${ev.beats} pulsos</span></div>`).join('');
+const CHORD_INTERVALS = {
+  single: [0], major: [0,4,7], minor: [0,3,7], dim: [0,3,6], aug: [0,4,8],
+  sus2: [0,2,7], sus4: [0,5,7], dom7: [0,4,7,10], maj7: [0,4,7,11],
+  min7: [0,3,7,10], m7b5: [0,3,6,10], add9: [0,4,7,14]
+};
+const CHORD_SUFFIX = {
+  single: '', major: '', minor: 'm', dim: 'dim', aug: 'aug', sus2: 'sus2',
+  sus4: 'sus4', dom7: '7', maj7: 'Maj7', min7: 'm7', m7b5: 'm7♭5', add9: 'add9'
+};
+function buildChord() {
+  const rootPc = parseInt(document.getElementById('chordRoot').value, 10);
+  const octave = Math.min(9, Math.max(0, parseInt(document.getElementById('chordOctave').value, 10) || 4));
+  const type = document.getElementById('chordType').value;
+  const inversion = parseInt(document.getElementById('chordInversion').value, 10) || 0;
+  const root = octave * 12 + rootPc;
+  let midis = CHORD_INTERVALS[type].map(i => root + i);
+  for (let i = 0; i < inversion && i < midis.length; i++) midis[i] += 12;
+  midis = midis.filter(m => m >= 0 && m <= 120).sort((a, b) => a - b);
+  const invLabel = inversion > 0 ? ` (${inversion}ª Inv)` : '';
+  return { name: NOTE_NAMES[rootPc] + CHORD_SUFFIX[type] + invLabel, midis };
 }
+function seqStatus(msg) {
+  const el = document.getElementById('seqStatus');
+  if (msg) { el.textContent = msg; return; }
+  if (sequence.length === 0) {
+    el.textContent = 'Sin pasos. Agrega acordes, captura notas del piano o carga una progresión.';
+    return;
+  }
+  const beats = sequence.reduce((a, ev) => a + ev.beats, 0);
+  const bpm = parseFloat(document.getElementById('seqBpm').value) || 75;
+  el.textContent = `${sequence.length} paso(s) · ${beats} pulsos · ≈${(beats * 60 / bpm).toFixed(1)} s a ${bpm} BPM` +
+    (seqCapture ? ' · Capturando notas del piano…' : '');
+}
+function addStep(name, midis, beats) {
+  sequence.push({ name, midis: midis.slice(), beats });
+  renderSequence();
+}
+function renderSequence() {
+  const list = document.getElementById('seqList');
+  list.innerHTML = sequence.map((ev, i) => {
+    const notes = ev.midis.length ? ev.midis.map(noteName).join(' ') : 'silencio';
+    return `<div class="seq-item" data-i="${i}" title="Toca para escuchar este paso">
+      <span><strong>#${i+1}</strong> ${ev.name} <span style="color:var(--muted)">${notes}</span></span>
+      <span>${ev.beats} pulsos</span>
+      <span class="seq-btns">
+        <button data-act="up" data-i="${i}" title="Subir">↑</button>
+        <button data-act="down" data-i="${i}" title="Bajar">↓</button>
+        <button data-act="dup" data-i="${i}" title="Duplicar">⧉</button>
+        <button data-act="del" data-i="${i}" title="Borrar">✕</button>
+      </span>
+    </div>`;
+  }).join('');
+  seqStatus();
+}
+function previewStep(ev) {
+  if (!ev || ev.midis.length === 0) return;
+  initAudio();
+  ev.midis.forEach(m => noteOn(m));
+  setTimeout(() => ev.midis.forEach(m => noteOff(m)), 900);
+}
+document.getElementById('seqList').addEventListener('click', e => {
+  const btn = e.target.closest('button[data-act]');
+  if (btn) {
+    const i = parseInt(btn.dataset.i, 10);
+    const act = btn.dataset.act;
+    if (act === 'del') sequence.splice(i, 1);
+    if (act === 'dup') sequence.splice(i + 1, 0, JSON.parse(JSON.stringify(sequence[i])));
+    if (act === 'up' && i > 0) [sequence[i-1], sequence[i]] = [sequence[i], sequence[i-1]];
+    if (act === 'down' && i < sequence.length - 1) [sequence[i+1], sequence[i]] = [sequence[i], sequence[i+1]];
+    renderSequence();
+    return;
+  }
+  const item = e.target.closest('.seq-item');
+  if (item) previewStep(sequence[parseInt(item.dataset.i, 10)]);
+});
+document.getElementById('previewChordBtn').onclick = () => previewStep(buildChord());
+document.getElementById('addChordBtn').onclick = () => {
+  const chord = buildChord();
+  if (chord.midis.length === 0) { seqStatus('Ese acorde queda fuera de C0–C10.'); return; }
+  addStep(chord.name, chord.midis, parseFloat(document.getElementById('stepBeats').value) || 2);
+};
+document.getElementById('addActiveBtn').onclick = () => {
+  const midis = Array.from(activeNotes.keys()).sort((a, b) => a - b);
+  if (midis.length === 0) { seqStatus('No hay notas sonando. Mantén teclas oprimidas y vuelve a intentar.'); return; }
+  addStep(midis.map(noteName).join(' '), midis, parseFloat(document.getElementById('stepBeats').value) || 2);
+};
+document.getElementById('addRestBtn').onclick = () => {
+  addStep('Silencio', [], parseFloat(document.getElementById('stepBeats').value) || 1);
+};
+document.getElementById('captureBtn').onclick = function() {
+  seqCapture = !seqCapture;
+  this.textContent = `Capturar del piano: ${seqCapture ? 'Sí' : 'No'}`;
+  this.classList.toggle('primary', seqCapture);
+  seqStatus();
+};
 document.getElementById('loadPresetSeqBtn').onclick = () => {
   const key = document.getElementById('classicalPreset').value;
   if (!key) return;
   sequence = JSON.parse(JSON.stringify(CLASSICAL_WORKS[key]));
   renderSequence();
 };
-document.getElementById('clearSeqBtn').onclick = () => { sequence = []; renderSequence(); };
+document.getElementById('clearSeqBtn').onclick = () => { stopSequence(); sequence = []; renderSequence(); };
 document.getElementById('loopSeqBtn').onclick = function() {
   isLooping = !isLooping;
   this.textContent = `Bucle: ${isLooping ? 'Sí' : 'No'}`;
 };
+function stopSequence() {
+  clearTimeout(seqTimer);
+  seqStepTimeouts.forEach(clearTimeout);
+  seqStepTimeouts = [];
+  seqPlaying = false;
+  document.querySelectorAll('.seq-item.playing').forEach(el => el.classList.remove('playing'));
+}
+document.getElementById('stopSeqBtn').onclick = stopSequence;
 document.getElementById('playSeqBtn').onclick = function() {
-  if (sequence.length === 0) return;
+  if (sequence.length === 0) { seqStatus('La secuencia está vacía.'); return; }
   initAudio();
+  stopSequence();
+  seqPlaying = true;
   let step = 0;
   const playStep = () => {
+    if (!seqPlaying) return;
     if (step >= sequence.length) {
-      if (isLooping) step = 0; else return;
+      if (isLooping) step = 0;
+      else { stopSequence(); return; }
     }
     const ev = sequence[step];
     const bpm = parseFloat(document.getElementById('seqBpm').value) || 75;
     const durMs = (60 / bpm) * ev.beats * 1000;
+    document.querySelectorAll('.seq-item.playing').forEach(el => el.classList.remove('playing'));
+    const item = document.querySelector(`.seq-item[data-i="${step}"]`);
+    if (item) { item.classList.add('playing'); item.scrollIntoView({ block: 'nearest' }); }
     ev.midis.forEach(m => noteOn(m));
-    setTimeout(() => ev.midis.forEach(m => noteOff(m)), durMs * 0.9);
+    seqStepTimeouts.push(setTimeout(() => ev.midis.forEach(m => noteOff(m)), durMs * 0.9));
     step++;
     seqTimer = setTimeout(playStep, durMs);
   };
-  clearTimeout(seqTimer);
   playStep();
 };
+// Guardado local, exportación e importación
+const SEQ_STORE_KEY = 'laboratorio-secuencias';
+function readSavedSeqs() {
+  try { return JSON.parse(localStorage.getItem(SEQ_STORE_KEY) || '{}'); }
+  catch (e) { return {}; }
+}
+function refreshSavedSeqs() {
+  const names = Object.keys(readSavedSeqs());
+  const sel = document.getElementById('savedSeqs');
+  sel.innerHTML = names.length
+    ? names.map(n => `<option value="${n.replace(/"/g, '&quot;')}">${n}</option>`).join('')
+    : '<option value="">— Ninguna —</option>';
+}
+document.getElementById('saveSeqBtn').onclick = () => {
+  const name = document.getElementById('seqName').value.trim();
+  if (!name) { seqStatus('Ponle un nombre a la secuencia para guardarla.'); return; }
+  if (sequence.length === 0) { seqStatus('La secuencia está vacía.'); return; }
+  const all = readSavedSeqs();
+  all[name] = { bpm: parseFloat(document.getElementById('seqBpm').value) || 75, sequence };
+  localStorage.setItem(SEQ_STORE_KEY, JSON.stringify(all));
+  refreshSavedSeqs();
+  document.getElementById('savedSeqs').value = name;
+  seqStatus(`Secuencia «${name}» guardada en este navegador.`);
+};
+document.getElementById('loadSeqBtn').onclick = () => {
+  const name = document.getElementById('savedSeqs').value;
+  const saved = readSavedSeqs()[name];
+  if (!saved) { seqStatus('No hay una secuencia guardada seleccionada.'); return; }
+  stopSequence();
+  sequence = JSON.parse(JSON.stringify(saved.sequence || []));
+  if (saved.bpm) document.getElementById('seqBpm').value = saved.bpm;
+  document.getElementById('seqName').value = name;
+  renderSequence();
+};
+document.getElementById('deleteSeqBtn').onclick = () => {
+  const name = document.getElementById('savedSeqs').value;
+  const all = readSavedSeqs();
+  if (!all[name]) return;
+  delete all[name];
+  localStorage.setItem(SEQ_STORE_KEY, JSON.stringify(all));
+  refreshSavedSeqs();
+  seqStatus(`Secuencia «${name}» borrada.`);
+};
+document.getElementById('exportSeqBtn').onclick = () => {
+  const name = document.getElementById('seqName').value.trim() || 'secuencia';
+  const data = { name, bpm: parseFloat(document.getElementById('seqBpm').value) || 75, sequence };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name.replace(/[^\wáéíóúñ -]/gi, '') + '.json';
+  a.click();
+};
+document.getElementById('importSeqFile').onchange = function() {
+  const file = this.files && this.files[0];
+  if (!file) return;
+  file.text().then(text => {
+    const data = JSON.parse(text);
+    const steps = Array.isArray(data) ? data : data.sequence;
+    if (!Array.isArray(steps)) throw new Error('formato');
+    sequence = steps
+      .filter(ev => ev && Array.isArray(ev.midis))
+      .map(ev => ({
+        name: String(ev.name || ev.midis.map(noteName).join(' ') || 'Silencio'),
+        midis: ev.midis.filter(m => Number.isInteger(m) && m >= 0 && m <= 120),
+        beats: parseFloat(ev.beats) || 1
+      }));
+    if (data.bpm) document.getElementById('seqBpm').value = data.bpm;
+    if (data.name) document.getElementById('seqName').value = data.name;
+    renderSequence();
+  }).catch(() => seqStatus('Ese archivo no es una secuencia JSON válida.'));
+  this.value = '';
+};
+document.getElementById('seqBpm').addEventListener('input', () => seqStatus());
+refreshSavedSeqs();
+renderSequence();
 
 const cymCanvas = document.getElementById('cymaticCanvas');
 const cymCtx = cymCanvas.getContext('2d');
