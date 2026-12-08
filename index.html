@@ -43,6 +43,9 @@
   .seq-btns{display:flex;gap:3px}
   .seq-btns button{padding:2px 7px;font-size:.72rem}
   .seq-status{font-size:.75rem;color:var(--muted);margin-top:6px}
+  .layer-row{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+  .layer-toggle{display:inline-flex;align-items:center;gap:5px;background:var(--panel-alt);border:1px solid var(--border);border-radius:999px;padding:5px 10px;font-size:.76rem;color:var(--text);cursor:pointer;flex:0 1 auto}
+  .layer-toggle input{accent-color:var(--accent)}
 </style>
 </head>
 <body>
@@ -139,6 +142,16 @@
         </select>
       </label>
       <label>Intensidad<input type="range" id="cymaticGain" min="1" max="10" value="5"></label>
+    </div>
+    <div class="layer-row">
+      <label class="layer-toggle"><input type="checkbox" id="layerCymatic" checked> Cimática</label>
+      <label class="layer-toggle"><input type="checkbox" id="layerWater" checked> Ondas de agua</label>
+      <label class="layer-toggle"><input type="checkbox" id="layerKaleido" checked> Caleidoscopio</label>
+      <label class="layer-toggle"><input type="checkbox" id="layerFractal" checked> Fractalidad</label>
+    </div>
+    <div class="control-row">
+      <label>Simetría caleidoscopio<input type="range" id="kaleidoSegments" min="4" max="16" step="2" value="8"></label>
+      <label>Profundidad fractal<input type="range" id="fractalDepth" min="1" max="5" step="1" value="3"></label>
     </div>
     <canvas id="cymaticCanvas" width="320" height="170"></canvas>
   </div>
@@ -675,25 +688,102 @@ function renderVisuals() {
   const mode = document.getElementById('cymaticMode').value;
   const gain = parseFloat(document.getElementById('cymaticGain').value);
   const notes = Array.from(activeNotes.values());
-  if (notes.length > 0) {
-    const cx = w / 2, cy = h / 2;
-    notes.forEach((n, idx) => {
-      const k = Math.log2(n.freq / 20) * 1.8;
-      cymCtx.strokeStyle = `hsla(${(n.freq * 0.7) % 360}, 90%, 60%, 0.75)`;
+  const layers = {
+    cymatic: document.getElementById('layerCymatic').checked,
+    water: document.getElementById('layerWater').checked,
+    kaleido: document.getElementById('layerKaleido').checked,
+    fractal: document.getElementById('layerFractal').checked
+  };
+  const cx = w / 2, cy = h / 2;
+  const maxR = Math.min(w, h) / 2 - 6;
+  // Notas activas o, en reposo, una frecuencia suave de fondo para que las capas se vean
+  const sources = notes.length ? notes : [{ freq: 261.63, idle: true }];
+  const hueOf = n => (n.freq * 0.7) % 360;
+
+  // Capa: ondas de agua (anillos que se expanden e interfieren)
+  if (layers.water) {
+    sources.forEach((n, idx) => {
+      const speed = 0.6 + Math.log2(Math.max(20, n.freq) / 20) * 0.22;
+      for (let ring = 0; ring < 5; ring++) {
+        const t = ((phase * speed + ring / 5 + idx * 0.17) % 1);
+        const r = 6 + t * maxR;
+        const alpha = (n.idle ? 0.16 : 0.55) * (1 - t) * (0.4 + gain / 10);
+        cymCtx.strokeStyle = `hsla(${hueOf(n)}, 90%, 65%, ${alpha})`;
+        cymCtx.lineWidth = 1.4;
+        cymCtx.beginPath();
+        for (let a = 0; a <= Math.PI * 2; a += 0.06) {
+          const wobble = Math.sin(a * 6 + phase * 2 + ring) * gain * 0.55;
+          const x = cx + Math.cos(a) * (r + wobble);
+          const y = cy + Math.sin(a) * (r + wobble) * 0.92;
+          if (a === 0) cymCtx.moveTo(x, y); else cymCtx.lineTo(x, y);
+        }
+        cymCtx.closePath();
+        cymCtx.stroke();
+      }
+    });
+  }
+
+  // Patrón cimático base (nodal / ondas / gotas), reutilizable por el caleidoscopio
+  function drawCymaticPattern(rotation, mirror, scale, alphaMul) {
+    sources.forEach((n, idx) => {
+      const k = Math.log2(Math.max(20, n.freq) / 20) * 1.8;
+      cymCtx.strokeStyle = `hsla(${hueOf(n)}, 90%, 60%, ${(n.idle ? 0.35 : 0.8) * alphaMul})`;
       cymCtx.lineWidth = 1.5;
       cymCtx.beginPath();
       for (let a = 0; a <= Math.PI * 2; a += 0.05) {
-        const rBase = 25 + idx * 14;
+        const rBase = (25 + idx * 14) * scale;
         const mod = mode === 'nodal' ? Math.cos(k * a + phase) * (gain * 3)
           : mode === 'waves' ? Math.sin(k * 2 + phase) * (gain * 2.5)
           : Math.sin(k * a * 2 - phase) * (gain * 2);
-        const r = rBase + mod;
-        const x = cx + Math.cos(a) * r;
-        const y = cy + Math.sin(a) * r;
+        const r = Math.min(maxR, rBase + mod * scale);
+        const ang = rotation + (mirror ? -a : a);
+        const x = cx + Math.cos(ang) * r;
+        const y = cy + Math.sin(ang) * r;
         if (a === 0) cymCtx.moveTo(x, y); else cymCtx.lineTo(x, y);
       }
       cymCtx.closePath();
       cymCtx.stroke();
+    });
+  }
+  if (layers.cymatic) drawCymaticPattern(0, false, 1, 1);
+
+  // Capa: caleidoscopio (el patrón repetido con simetría y espejo)
+  if (layers.kaleido) {
+    const segments = parseInt(document.getElementById('kaleidoSegments').value, 10) || 8;
+    for (let seg = 0; seg < segments; seg++) {
+      drawCymaticPattern((seg / segments) * Math.PI * 2 + phase * 0.05, seg % 2 === 1, 0.82, 0.5);
+    }
+  }
+
+  // Capa: fractalidad (círculos recursivos en espiral áurea)
+  if (layers.fractal) {
+    const depth = parseInt(document.getElementById('fractalDepth').value, 10) || 3;
+    const golden = Math.PI * (3 - Math.sqrt(5));
+    function fractalBranch(x, y, r, level, angle, hue, alpha) {
+      if (level > depth || r < 1.5) return;
+      cymCtx.strokeStyle = `hsla(${hue}, 90%, ${55 + level * 6}%, ${alpha})`;
+      cymCtx.lineWidth = 1.2;
+      cymCtx.beginPath();
+      cymCtx.arc(x, y, r, 0, Math.PI * 2);
+      cymCtx.stroke();
+      const children = 3;
+      for (let c = 0; c < children; c++) {
+        const a = angle + c * golden + phase * 0.12;
+        const dist = r * 0.92;
+        fractalBranch(
+          x + Math.cos(a) * dist,
+          y + Math.sin(a) * dist,
+          r * 0.48,
+          level + 1,
+          a,
+          (hue + 28) % 360,
+          alpha * 0.82
+        );
+      }
+    }
+    sources.forEach((n, idx) => {
+      fractalBranch(cx, cy, maxR * (0.52 - idx * 0.07), 1, phase * 0.1 + idx,
+        hueOf(n), n.idle ? 0.4 : 0.85);
     });
   }
   if (!analyserL) return;
