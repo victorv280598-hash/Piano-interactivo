@@ -105,21 +105,49 @@
   @media (prefers-reduced-motion:reduce){
     *,*::before,*::after{transition:none!important;scroll-behavior:auto!important}
   }
+
+  /* Vista simplificada: menos bloques visibles y presets en una sola fila */
+  header{padding-bottom:8px;margin-bottom:10px}
+  h1{font-size:1.05rem}
+  .mode-tabs{gap:4px;margin-bottom:10px}
+  .mode-tabs button{align-items:center;padding:8px;min-height:40px}
+  .piano-wrapper{padding:8px;margin-bottom:10px}
+  .piano-controls{margin-bottom:6px}
+  .piano-keys{height:118px}
+  .key-white{height:118px}
+  .key-black{height:74px}
+  body:not([data-mode="lab"]) .octave-extra{display:none}
+  .dynamic-panel,.preset-panel{padding:10px;margin-bottom:10px}
+  #dynamicStatus{font-size:.84rem}
+  #dynamicHint{font-size:.76rem;margin-top:3px}
+  .preset-heading{margin-bottom:8px;align-items:center}
+  .preset-heading h2{font-size:.95rem;margin:0}
+  .preset-heading p{display:none}
+  .preset-grid{display:flex;overflow-x:auto;padding-bottom:4px;scroll-snap-type:x mandatory}
+  .preset-card{flex:0 0 132px;min-height:64px;padding:9px;scroll-snap-align:start}
+  .preset-card span:not(.preset-category){display:none}
+  .grid{gap:10px}
+  .card{padding:10px}
+  .seq-list{max-height:112px}
+  @media (max-width:640px){
+    .preset-card{flex-basis:124px;min-height:62px}
+    .scope-row{gap:4px}
+    .scope-row button{padding:6px 8px}
+  }
 </style>
 </head>
 <body data-mode="create">
 <header>
   <div>
     <h1>Laboratorio Acústico &amp; Piano Interactivo</h1>
-    <div style="font-size:.78rem;color:var(--muted)">Piano C0–C10 · crea música, explora patrones y ajusta el sonido</div>
   </div>
   <button id="recWavBtn" class="danger">● Grabar sesión</button>
 </header>
 
 <nav class="mode-tabs" aria-label="Modo de uso">
-  <button type="button" data-mode-button="create" class="active" aria-pressed="true"><strong>Crear</strong><span>Presets y secuencia</span></button>
-  <button type="button" data-mode-button="explore" aria-pressed="false"><strong>Explorar</strong><span>Agua, laberinto e intervalos</span></button>
-  <button type="button" data-mode-button="lab" aria-pressed="false"><strong>Laboratorio</strong><span>Todos los controles</span></button>
+  <button type="button" data-mode-button="create" class="active" aria-pressed="true"><strong>Crear</strong></button>
+  <button type="button" data-mode-button="explore" aria-pressed="false"><strong>Explorar</strong></button>
+  <button type="button" data-mode-button="lab" aria-pressed="false"><strong>Laboratorio</strong></button>
 </nav>
 
 <section class="piano-wrapper">
@@ -132,8 +160,8 @@
         <option value="matrix">Matriz Logarítmica (C4 = 320 Hz)</option>
       </select>
       <button onclick="scrollToOctave(4)">Centrar C4</button>
-      <button onclick="scrollToOctave(3)">Octava 3</button>
-      <button onclick="scrollToOctave(5)">Octava 5</button>
+      <button class="octave-extra" onclick="scrollToOctave(3)">Octava 3</button>
+      <button class="octave-extra" onclick="scrollToOctave(5)">Octava 5</button>
     </div>
     <div id="liveNoteDisplay" class="badge">Sonando: —</div>
   </div>
@@ -153,14 +181,13 @@
 <section class="preset-panel" aria-labelledby="presetHeading">
   <div class="preset-heading">
     <div>
-      <h2 id="presetHeading">Configuraciones listas para crear</h2>
-      <p>Cada tarjeta carga sonido, visuales y una progresión inicial. Después puedes cambiar lo que quieras.</p>
-    </div>
+      <h2 id="presetHeading">Presets</h2>
+          </div>
     <div class="scope-row" role="group" aria-label="Qué aplicar al elegir una configuración">
       <span>Aplicar:</span>
       <button type="button" data-scope-button="all" class="active" aria-pressed="true">Todo</button>
-      <button type="button" data-scope-button="sound" aria-pressed="false">Solo sonido</button>
-      <button type="button" data-scope-button="visual" aria-pressed="false">Solo visuales</button>
+      <button type="button" data-scope-button="sound" aria-pressed="false">Sonido</button>
+      <button type="button" data-scope-button="visual" aria-pressed="false">Visuales</button>
     </div>
   </div>
   <div id="presetGrid" class="preset-grid"></div>
@@ -184,7 +211,7 @@
 </section>
 
 <div class="grid">
-  <details class="card" data-card="sound" data-modes="create lab">
+  <details class="card" data-card="sound" data-modes="lab">
     <summary><span>Sonido del piano</span><small>síntesis, envolvente ADSR y LFO</small></summary>
     <div class="control-row">
       <label>Forma de Onda
@@ -231,7 +258,7 @@
     </div>
   </details>
 
-  <details class="card" data-card="cymatic" data-modes="explore lab" open>
+  <details class="card" data-card="cymatic" data-modes="explore lab">
     <summary><span>Agua y patrones</span><small>cimática por capas</small></summary>
     <div class="control-row">
       <label>Modo Visual
@@ -256,7 +283,7 @@
     <canvas id="cymaticCanvas" width="320" height="170" role="img" aria-label="Patrones de cimática, ondas de agua, caleidoscopio y fractalidad"></canvas>
   </details>
 
-  <details class="card" data-card="analyzer" data-modes="explore lab" open>
+  <details class="card" data-card="analyzer" data-modes="explore lab">
     <summary><span>Ver el sonido</span><small>espectro, onda y Lissajous</small></summary>
     <div class="control-row">
       <label>Vista Analizador
@@ -1341,8 +1368,8 @@ function setMode(mode) {
   });
   const openByMode = {
     create: { sound: false, binaural: false, cymatic: false, analyzer: false, sequence: true, geometry: false },
-    explore: { sound: false, binaural: false, cymatic: true, analyzer: true, sequence: false, geometry: true },
-    lab: { sound: true, binaural: true, cymatic: true, analyzer: true, sequence: true, geometry: true }
+    explore: { sound: false, binaural: false, cymatic: false, analyzer: false, sequence: false, geometry: true },
+    lab: { sound: true, binaural: false, cymatic: false, analyzer: false, sequence: true, geometry: false }
   };
   document.querySelectorAll('.card[data-modes]').forEach(card => {
     const modes = card.dataset.modes.split(' ');
