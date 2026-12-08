@@ -134,6 +134,38 @@
     .scope-row{gap:4px}
     .scope-row button{padding:6px 8px}
   }
+
+  /* Pantalla fija: las animaciones no mueven el layout (pantalla-fija-animaciones-v1) */
+  html{scrollbar-gutter:stable;overscroll-behavior-y:contain}
+  body{overscroll-behavior-y:contain}
+  button{touch-action:manipulation;font-variant-numeric:tabular-nums}
+  #recWavBtn{min-width:172px}
+  .badge{font-variant-numeric:tabular-nums;white-space:nowrap}
+  .piano-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;min-height:40px}
+  #liveNoteDisplay{width:210px;max-width:42vw;height:28px;line-height:18px;text-align:center;overflow:hidden;text-overflow:ellipsis}
+  .piano-scroll{height:140px;scrollbar-width:thin;overflow-y:hidden;overscroll-behavior:contain;scrollbar-gutter:stable}
+  .piano-keys,.key-white,.key-black{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+  .key-white.active,.key-black.active{transform:none}
+  .dynamic-status-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center}
+  #dynamicStatus{min-height:1.4em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+  #presetModifiedBadge[hidden]{display:inline-block!important;visibility:hidden}
+  #dynamicHint{min-height:2.8em}
+  .preset-grid{height:78px;scrollbar-width:thin;scrollbar-gutter:stable;overscroll-behavior-x:contain}
+  canvas{contain:layout paint}
+  #cymaticCanvas,#scopeCanvas{height:170px}
+  #geoCanvas{width:100%;height:auto;aspect-ratio:36/43}
+  .telemetry .tel-box{min-height:46px}
+  .telemetry .tel-box strong{display:block;height:1.25em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+  .geo-readout{min-height:6.2em;font-variant-numeric:tabular-nums}
+  .seq-list{height:112px;scrollbar-gutter:stable;overscroll-behavior:contain}
+  .seq-status{min-height:2.8em;font-variant-numeric:tabular-nums}
+  input,select{font-variant-numeric:tabular-nums}
+  @media (max-width:640px){
+    .piano-controls{grid-template-columns:minmax(0,1fr);row-gap:6px}
+    #liveNoteDisplay{width:100%;max-width:none}
+    #dynamicHint{min-height:5.6em}
+    .geo-readout{min-height:7.75em}
+  }
 </style>
 </head>
 <body data-mode="create">
@@ -1511,6 +1543,37 @@ const cymCanvas = document.getElementById('cymaticCanvas');
 const cymCtx = cymCanvas.getContext('2d');
 const scopeCanvas = document.getElementById('scopeCanvas');
 const scopeCtx = scopeCanvas.getContext('2d');
+// Pantalla fija: el tamaño interno de cada canvas solo cambia cuando cambia
+// su caja CSS o el DPR (viewport/giro/apertura de tarjeta), nunca por frame o nota.
+const canvasLogicalSizes = new Map([
+  [cymCanvas, [320, 170]],
+  [scopeCanvas, [320, 170]],
+  [document.getElementById('geoCanvas'), [360, 430]]
+]);
+const canvasFitCache = new Map();
+function fitCanvasToBox(canvas) {
+  if (!canvas) return;
+  const rect = canvas.getBoundingClientRect();
+  if (rect.width < 1 || rect.height < 1) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const targetW = Math.max(1, Math.round(rect.width * dpr));
+  const targetH = Math.max(1, Math.round(rect.height * dpr));
+  const cacheKey = targetW + 'x' + targetH;
+  if (canvasFitCache.get(canvas) === cacheKey) return;
+  canvasFitCache.set(canvas, cacheKey);
+  if (canvas.width !== targetW) canvas.width = targetW;
+  if (canvas.height !== targetH) canvas.height = targetH;
+}
+function fitAllCanvases() { canvasLogicalSizes.forEach((_, canvas) => fitCanvasToBox(canvas)); }
+fitAllCanvases();
+if ('ResizeObserver' in window) {
+  const canvasResizeObserver = new ResizeObserver(entries => {
+    entries.forEach(entry => fitCanvasToBox(entry.target));
+  });
+  canvasLogicalSizes.forEach((_, canvas) => { if (canvas) canvasResizeObserver.observe(canvas); });
+}
+window.addEventListener('resize', fitAllCanvases);
+window.addEventListener('orientationchange', fitAllCanvases);
 let phase = 0;
 // --- GEOMETRÍA INTERNA: LABERINTO DE CHAKRAS E INTERVALOS ---
 const CHAKRAS = [
@@ -1691,9 +1754,10 @@ function renderVisuals() {
   requestAnimationFrame(renderVisuals);
   if (document.hidden) return;
   phase += reducedMotionQuery.matches ? (activeNotes.size ? 0.005 : 0) : 0.04;
-  const w = cymCanvas.width, h = cymCanvas.height;
+  const w = 320, h = 170;
   const cymVisible = isCanvasVisible(cymCanvas);
   if (cymVisible) {
+    cymCtx.setTransform(cymCanvas.width / w, 0, 0, cymCanvas.height / h, 0, 0);
     cymCtx.fillStyle = '#06090f';
     cymCtx.fillRect(0, 0, w, h);
   }
@@ -1807,7 +1871,8 @@ function renderVisuals() {
   if (isCanvasVisible(document.getElementById('geoCanvas'))) drawGeometry();
 
   if (!analyserL || !isCanvasVisible(scopeCanvas)) return;
-  const sw = scopeCanvas.width, sh = scopeCanvas.height;
+  const sw = 320, sh = 170;
+  scopeCtx.setTransform(scopeCanvas.width / sw, 0, 0, scopeCanvas.height / sh, 0, 0);
   scopeCtx.fillStyle = '#06090f';
   scopeCtx.fillRect(0, 0, sw, sh);
   const sMode = document.getElementById('scopeMode').value;
