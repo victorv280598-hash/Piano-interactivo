@@ -4,14 +4,13 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light dark" />
-<meta name="description" content="Piano interactivo C0–C10 con afinaciones A4=440, A4=432 y matriz logarítmica, analizador en tiempo real, cimática del agua y secuenciador de acordes." />
 <link rel="icon" href="data:," />
 <title>Piano interactivo — Matriz logarítmica C0–C10</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
 <style>
-:root{
+  :root{
     --bg:#eef0f3; --panel:#ffffff; --panel2:#f6f7f9; --ink:#14181f; --muted:#5b6472;
     --line:#d8dde5; --rail:#1c212b; --rail2:#12151c; --accent:#b8860b;
     --ww:54px; --white-h:288px;
@@ -98,3 +97,2030 @@
   .scroller{
     overflow-x:auto;overflow-y:hidden;border-radius:10px;background:#0a0c10;
     touch-action:pan-x; overscroll-behavior-x:contain; scrollbar-width:thin;
+    -webkit-overflow-scrolling:touch;
+  }
+  .piano{position:relative;width:calc(var(--ww)*71);height:var(--white-h);user-select:none;-webkit-user-select:none}
+  .whites{display:flex;height:100%}
+  .wk{
+    position:relative;flex:0 0 var(--ww);height:100%;
+    background:linear-gradient(#fdfdfd,#f1f1ee 78%,#e3e3de);
+    border-right:1px solid #b9b9b2;border-bottom:3px solid #c9c9c2;border-radius:0 0 7px 7px;
+    cursor:pointer;touch-action:pan-x;
+  }
+  .wk:first-child{border-left:1px solid #b9b9b2}
+  .wk .strip{position:absolute;left:6px;right:6px;bottom:0;height:5px;border-radius:3px 3px 0 0;background:var(--nc);opacity:.85}
+  .wk .lab{position:absolute;left:0;right:0;bottom:12px;text-align:center;pointer-events:none;color:#1c212b}
+  .wk .en{display:block;font-weight:800;font-size:14px;line-height:1.1}
+  .wk .qf{display:block;font-weight:700;font-size:10.5px;line-height:1.25;color:#5a6270;margin-top:2px}
+  .wk .onm{display:block;font-size:9px;font-weight:700;color:#9aa0a8;margin-top:2px;letter-spacing:.05em}
+  .wk.is-c .en{font-size:15.5px}
+  .wk.active{
+    background:linear-gradient(var(--nc),#fbfbf8 30%,#efefea);
+    box-shadow:inset 0 0 0 2px var(--nc), inset 0 -14px 22px -8px var(--nc), 0 0 22px var(--nc);
+    z-index:2;
+  }
+  .bk{
+    position:absolute;top:0;height:60%;width:calc(var(--ww)*0.64);
+    transform:translateX(-50%);z-index:5;cursor:pointer;touch-action:pan-x;
+    background:linear-gradient(#3a3f47,#101216 55%,#000);
+    border:1px solid #000;border-top:none;border-radius:0 0 6px 6px;
+    box-shadow:0 7px 10px rgba(0,0,0,.45), inset 0 -8px 10px rgba(255,255,255,.08);
+    color:#fff;
+  }
+  .bk .lab{position:absolute;left:0;right:0;bottom:7px;text-align:center;pointer-events:none;padding:0 1px}
+  .bk .en{display:block;font-weight:800;font-size:10.5px;line-height:1.15;color:#fff;text-shadow:0 1px 2px #000}
+  .bk .qf{display:block;font-weight:700;font-size:9px;line-height:1.3;color:#ffd9d9;margin-top:2px;text-shadow:0 1px 2px #000}
+  .bk .dot{display:block;width:7px;height:7px;border-radius:50%;background:var(--nc);margin:4px auto 0;box-shadow:0 0 5px var(--nc)}
+  .bk.active{
+    background:linear-gradient(var(--nc),#14161a 42%,#000);
+    box-shadow:0 0 0 2px var(--nc), 0 0 26px var(--nc), 0 7px 10px rgba(0,0,0,.45);
+    z-index:6;
+  }
+  .scrollhint{display:flex;justify-content:space-between;gap:10px;color:#8b95a5;font-size:12px;padding:9px 6px 2px;font-weight:600}
+  /* ---------- tamanos de tecla por vista ---------- */
+  /* Movil: teclas mas anchas y altas, pensadas para los dedos */
+  html.vm{--ww:66px;--white-h:336px}
+  html.vm .bk .en{font-size:11px}
+  html.vm .bk .qf{font-size:9.5px}
+  html.vm .wk .en{font-size:15px}
+  html.vm .wk .qf{font-size:11px}
+  /* Escritorio: teclas mas bajas y estrechas, caben mas octavas a la vez */
+  html.vd{--ww:46px;--white-h:242px}
+
+  /* ---------- legend / info ---------- */
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+  html.vm .cols{grid-template-columns:1fr}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+  .card h2{font-size:16px;margin:0 0 8px;font-weight:800}
+  .card p{font-size:13.5px;line-height:1.55;color:var(--muted);margin:0 0 8px}
+  .card p b{color:var(--ink)}
+  .qrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .qchip{border:1px solid var(--line);background:var(--chip);border-radius:10px;padding:6px 9px;font-size:12.5px;font-weight:700;text-align:center;min-width:56px}
+  .qchip small{display:block;font-weight:600;color:var(--muted);font-size:11px;margin-top:1px}
+  .spectrum{height:14px;border-radius:7px;margin:10px 0 6px;background:linear-gradient(90deg,#680000,#FF0000 18%,#FFFF00 37%,#00FF00 55%,#00C1FF 70%,#000CFF 81%,#8100BC 93%,#680068)}
+  table.spec{width:100%;border-collapse:collapse;font-size:13px}
+  table.spec td,table.spec th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
+  table.spec th{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+  .kbd-hint{font-size:12.5px;color:var(--muted);line-height:1.6}
+  .kbd-hint kbd{font-family:"JetBrains Mono",monospace;background:var(--chip);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px;font-size:11.5px;color:var(--ink)}
+  /* ---------- layout por vista (movil / escritorio) ---------- */
+  html.vm .controls{flex-direction:column;align-items:stretch;gap:12px}
+  html.vm .controls .grp{gap:8px}
+  html.vm .controls button{min-height:48px;padding:10px 16px;font-size:15px}
+  html.vm input[type="range"]{flex:1;width:auto;min-height:48px}
+  html.vm header.top{flex-direction:column;align-items:stretch}
+  html.vm .kbd-hint{display:none}
+  html.vm .scrollhint{flex-wrap:wrap}
+  html.vd .controls{flex-direction:row;align-items:center}
+  html.vd .cols{grid-template-columns:1fr 1fr}
+
+  /* ---------- analizador en tiempo real ---------- */
+  .analyzer{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px 16px;margin-bottom:12px}
+  .ana-head{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;margin-bottom:8px}
+  .ana-head h2{font-size:16px;margin:0;font-weight:800}
+  .ana-btns{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .analyzer button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  .ana-status{font-size:12.5px;color:var(--muted);font-weight:600;margin:0 0 10px;line-height:1.45}
+  canvas.ana{display:block;width:100%;border-radius:10px;border:1px solid var(--line);background:var(--panel2)}
+  #cvSpec{height:190px}
+  #cvWave{height:72px;margin-top:8px}
+  html.vm #cvSpec{height:168px}
+  html.vm #cvWave{height:64px}
+  .ana-cells{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px 14px;margin-top:10px}
+  /* barra de seleccion actual + selector Mostrar del analizador */
+  .ana-selbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+  .ana-selbar .cap,.ana-showrow .cap{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+  .selchip{border:1px solid var(--line);background:var(--chip);border-radius:999px;padding:4px 11px;font-size:12.5px;font-weight:700;line-height:1.35}
+  .selchip b{color:var(--muted);font-weight:800;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;margin-right:5px}
+  .selchip.hot{border-color:#d43d2a;color:#d43d2a}
+  .ana-showrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}
+  .ana-showrow button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  html.vm .ana-showrow button{min-height:48px;padding:10px 16px;font-size:15px}
+  #anaPeakBig{display:none;border:1px solid var(--line);background:var(--panel2);border-radius:12px;padding:12px 14px;margin-bottom:8px}
+  .analyzer.mode-peak #anaPeakBig{display:block}
+  .apb-freq{font-size:clamp(36px,8vw,54px);font-weight:700;line-height:1;letter-spacing:-.02em}
+  .apb-note{font-size:15px;font-weight:800;margin-top:6px}
+  .apb-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px 14px;margin-top:8px}
+  .apb-grid .k{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+  .apb-grid .v{font-size:16px;font-weight:700;margin-top:1px}
+  .analyzer.mode-peak #cvSpec{height:104px}
+  .analyzer.mode-peak #cvWave{display:none}
+  .analyzer.mode-spec #cvWave{display:none}
+  .analyzer.mode-spec #cvSpec{height:268px}
+  .analyzer.mode-wave #cvSpec{display:none}
+  .analyzer.mode-wave #cvWave{height:216px;margin-top:0}
+  html.vm .analyzer.mode-spec #cvSpec{height:232px}
+  html.vm .analyzer.mode-wave #cvWave{height:188px}
+
+  /* ---------- cimatica del agua ---------- */
+  .cymatics{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px 16px;margin-bottom:12px}
+  .cym-head{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;margin-bottom:8px}
+  .cym-head h2{font-size:16px;margin:0;font-weight:800}
+  .cym-status{font-size:12.5px;color:var(--muted);font-weight:600;margin:0 0 10px;line-height:1.45}
+  .cym-layout{display:grid;grid-template-columns:minmax(240px,380px) 1fr;gap:14px;align-items:start}
+  html.vm .cym-layout{grid-template-columns:1fr}
+  .cym-bowl{width:100%;max-width:380px;margin:0 auto}
+  canvas.cym{display:block;width:100%;aspect-ratio:1/1;border-radius:50%;background:#0d2733}
+  .cym-modes{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+  .cym-modes button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  .cym-int{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+  .cym-int .cap{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+  .cym-cells{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px 14px}
+  .cym-notes{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;min-height:26px;align-items:center}
+  .cym-notes .lbl{font-size:12px;color:var(--muted);font-weight:700}
+  details.cym-how{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+  details.cym-how summary{cursor:pointer;font-weight:800;font-size:14px;min-height:38px;display:flex;align-items:center}
+  details.cym-how p,details.cym-how li{font-size:13.5px;line-height:1.55;color:var(--muted)}
+  details.cym-how b{color:var(--ink)}
+  details.cym-how ol{margin:6px 0;padding-left:20px}
+  details.cym-how li{margin-bottom:5px}
+
+  /* ---------- acordes y secuencia ---------- */
+  .seqpanel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px 16px;margin-bottom:12px}
+  .seq-head{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;margin-bottom:8px}
+  .seq-head h2{font-size:16px;margin:0;font-weight:800}
+  .seq-status{font-size:12.5px;color:var(--muted);font-weight:600;margin:0 0 10px;line-height:1.45}
+  .seq-status b{color:var(--ink)}
+  .seq-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px 18px}
+  html.vm .seq-grid{grid-template-columns:1fr}
+  .seq-block h3{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
+  .seq-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+  .seq-row .cap{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+  .seqpanel button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  .seqpanel button.rec-on{background:#c0392b;color:#fff;border-color:#c0392b}
+  .seqpanel button.play-on{background:#1d7a3a;color:#fff;border-color:#1d7a3a}
+  .seqpanel button:disabled{opacity:.45;cursor:default}
+  .seqpanel select,.seqpanel input[type="number"]{
+    font-family:inherit;font-weight:700;font-size:13.5px;color:var(--ink);
+    border:1px solid var(--line);background:var(--panel2);border-radius:10px;
+    padding:8px 10px;min-height:38px;max-width:100%;
+  }
+  .seqpanel input[type="number"]{width:84px}
+  .seqpanel input[type="range"]{flex:1;min-width:110px}
+  html.vm .seqpanel button{min-height:48px;padding:10px 16px;font-size:15px}
+  html.vm .seqpanel select,html.vm .seqpanel input[type="number"]{min-height:48px;font-size:15px}
+  .mdot{width:16px;height:16px;border-radius:50%;background:var(--chip);border:1px solid var(--line);display:inline-block;flex:0 0 auto;transition:background .05s}
+  .mdot.on{background:#d43d2a;box-shadow:0 0 10px #d43d2a;border-color:#d43d2a}
+  .mdot.acc{background:#e6a817;box-shadow:0 0 10px #e6a817;border-color:#e6a817}
+  .chord-out{font-size:13.5px;line-height:1.5;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 11px;margin-bottom:8px;word-break:break-word}
+  .chord-warn{display:none;font-size:13px;font-weight:700;color:#c0392b;line-height:1.45;margin:0 0 8px}
+  .chord-warn.show{display:block}
+  @media (prefers-color-scheme: dark){ .chord-warn{color:#ff8a7a} }
+  .seq-list{display:flex;flex-direction:column;gap:6px;max-height:308px;overflow-y:auto;margin-bottom:8px}
+  .seq-empty{font-size:13px;color:var(--muted);font-weight:600;border:1px dashed var(--line);border-radius:10px;padding:10px 12px;line-height:1.5}
+  .evrow{display:flex;gap:6px 12px;align-items:baseline;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-size:13px;flex-wrap:wrap}
+  .evrow .pos{font-weight:800;white-space:nowrap}
+  .evrow .ev-main{font-weight:700}
+  .evrow .ev-sub{color:var(--muted);font-size:12px;width:100%;line-height:1.45;word-break:break-word}
+  .evrow .ev-dur{margin-left:auto;font-weight:700;white-space:nowrap;color:var(--muted)}
+  .evrow.now{outline:2px solid var(--accent);outline-offset:-2px}
+  .seq-totals{font-size:13px;font-weight:700;line-height:1.5}
+
+  footer{margin-top:14px;font-size:12px;color:var(--muted);line-height:1.55}
+
+  /* ---------- composición principal (referencia del usuario) ---------- */
+  .stage-top{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;align-items:start}
+  .stage-top .cymatics,.stage-top .analyzer{margin-bottom:0}
+  .dark-panel{background:#10141d !important;color:#eef1f6 !important;border-color:#262f3f !important;box-shadow:0 14px 30px rgba(10,14,20,.28)}
+  .dark-panel h2{color:#f2f5f9}
+  .dark-panel .cell .k{color:#93a0b4}
+  .dark-panel .cell .v{color:#eef1f6}
+  .dark-panel .ana-status,.dark-panel .cym-status{color:#aeb9c9}
+  .dark-panel .cym-status b,.dark-panel .ana-status b{color:#fff}
+  .dark-panel button{background:#1d2533;color:#e8edf5;border-color:#354052}
+  .dark-panel button.on{background:#f2f4f7;color:#11161f;border-color:#f2f4f7}
+  .dark-panel .pchip{background:#222b3a;border-color:#354052;color:#e8edf5}
+  .dark-panel .cym-notes .lbl,.dark-panel .playing .lbl{color:#93a0b4}
+  .dark-panel details.cym-how{border-top-color:#2a3446}
+  .dark-panel details.cym-how p,.dark-panel details.cym-how li{color:#aeb9c9}
+  .dark-panel details.cym-how b{color:#fff}
+  .dark-panel canvas.ana{background:#0b0e14;border-color:#262f3f}
+  .dark-panel #anaPeakBig{background:#171e2a;border-color:#2a3446}
+  .dark-panel .apb-grid .k{color:#93a0b4}
+  .dark-panel .apb-grid .v{color:#eef1f6}
+  /* Cimática: cuenco grande arriba, controles debajo */
+  .stage-top .cym-layout{display:flex;flex-direction:column;gap:12px}
+  .stage-top .cym-bowl{width:100%;max-width:470px;margin:0 auto}
+  .stage-top .cym-modes{margin-bottom:10px}
+  .stage-top .cym-modes button{min-height:42px;border-radius:999px;padding:8px 14px}
+  html.vm .stage-top .cym-modes button{min-height:48px;font-size:15px;padding:10px 16px}
+  .stage-top .cym-cells{grid-template-columns:repeat(3,1fr)}
+  .stage-top .cym-cells .v{font-size:14px}
+  /* Analizador visual: lecturas en dos columnas como la referencia */
+  .stage-top .analyzer .ana-cells{grid-template-columns:1fr 1fr;gap:14px 18px}
+  .stage-top .analyzer .ana-cells .v{font-size:16px}
+  .stage-top #cvSpec{height:212px}
+  .stage-top #cvWave{height:84px}
+  /* Piano a todo el ancho entre la fila superior y la barra */
+  .piano-shell{margin-bottom:0}
+  /* Barra clara bajo el piano */
+  .analyzer-bar{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px 16px;margin-top:12px;margin-bottom:12px}
+  .analyzer-bar .ana-head{margin-bottom:8px}
+  .analyzer-bar .ana-selbar{margin-bottom:8px}
+  .analyzer-bar .ana-showrow{margin-bottom:0}
+  .analyzer-bar button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  html.vm .analyzer-bar .ana-btns button,html.vm .analyzer-bar .ana-showrow button{min-height:48px;padding:10px 16px;font-size:15px}
+  @media (max-width:900px){
+    .stage-top{grid-template-columns:1fr}
+    .stage-top #cvSpec{height:190px}
+  }
+  html.vm .stage-top{grid-template-columns:1fr}
+  html.vm .stage-top .analyzer .ana-cells{grid-template-columns:1fr 1fr}
+  html.vm .stage-top .cym-cells{grid-template-columns:repeat(auto-fit,minmax(100px,1fr))}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div>
+      <h1>Piano interactivo</h1>
+      <p class="sub">121 semitonos, de <b>C0 a C10</b>. Toca, mantén y desliza: el sonido nace al instante en <i>pointerdown</i>, suena mientras mantienes la tecla y se libera suave al soltar. Polifonía multitáctil real. Cambia la afinación con el selector: estándar A4 = 440 por defecto, la de tu matriz o A4 = 432. Con el selector <b>Vista</b> fuerzas el estilo Móvil o Escritorio, o lo dejas en Auto según tu pantalla.</p>
+    </div>
+    <div class="formula mono">
+      <b id="f-expr">f = 440 × 2<sup>((midi−69)/12)</sup></b> Hz<br />
+      <span id="f-refs">C4 = 261.63 Hz · A4 = 440.00 Hz</span><br />
+      <span class="warn" id="f-note">Temperamento igual estándar · A4 = 440</span>
+    </div>
+  </header>
+
+  <!-- READOUT -->
+  <section class="readout" id="readout" style="--rc:#E6FF00" aria-live="polite">
+    <div class="big-note"><span id="r-en">C4</span><small id="r-qf">Quintas: C4 · Q0</small></div>
+    <div>
+      <div class="grid">
+        <div class="cell"><div class="k">Frecuencia exacta</div><div class="v mono" id="r-freq">261.63 Hz</div></div>
+        <div class="cell"><div class="k">Semitono N</div><div class="v mono" id="r-n">48</div></div>
+        <div class="cell"><div class="k">Octava</div><div class="v mono" id="r-oct">4</div></div>
+        <div class="cell"><div class="k">Cents</div><div class="v mono" id="r-cents">4800</div></div>
+        <div class="cell"><div class="k">Long. de onda</div><div class="v mono" id="r-nm">572.00 nm</div></div>
+        <div class="cell"><div class="k">Color espectográfico</div><div class="v mono" id="r-hex">#E6FF00</div></div>
+      </div>
+      <div class="playing" id="playing"><span class="lbl">Sonando ahora:</span><span class="pchip" id="r-idle">toca una tecla…</span></div>
+    </div>
+    <div class="swatch"><div class="sw" id="r-sw"></div><div class="sw-code mono" id="r-swcode">#E6FF00</div></div>
+  </section>
+
+  <!-- CONTROLS -->
+  <section class="controls" aria-label="Controles">
+    <div class="grp"><span class="cap">Vista</span><span id="viewBtns" style="display:contents"></span><span class="tune-note" id="viewNote">Auto</span></div>
+    <div class="grp"><span class="cap">Afinación</span><span id="tuneBtns" style="display:contents"></span><span class="tune-note" id="tuneNote">Activa: Estándar A4=440</span></div>
+    <div class="grp"><span class="cap">Saltar a octava</span><span id="octBtns" style="display:contents"></span></div>
+    <div class="grp"><button type="button" class="c4" id="goC4">Centrar en C4</button></div>
+    <div class="grp"><span class="cap">Volumen</span><input type="range" id="vol" min="0" max="100" value="80" aria-label="Volumen" /><span class="vol-v mono" id="volV">80%</span></div>
+  </section>
+
+  <!-- COMPOSICIÓN PRINCIPAL: como la referencia -->
+  <div class="stage-top">
+  <!-- CIMÁTICA DEL AGUA (fila superior, panel oscuro) -->
+  <section class="cymatics dark-panel" id="cymatics" aria-label="Cimática del agua">
+    <div class="cym-head">
+      <h2>Cimática del agua</h2>
+    </div>
+    <p class="cym-status" id="cym-status">Apagada — elige un modo para ver cómo el sonido dibujaría patrones sobre el agua. No cambia el sonido del piano.</p>
+    <div class="cym-layout">
+      <div class="cym-bowl">
+        <canvas class="cym" id="cvCym" aria-label="Cuenco circular de agua que reacciona a las notas del piano"></canvas>
+      </div>
+      <div>
+        <div class="cym-modes" role="group" aria-label="Modo de cimática">
+          <button type="button" data-cym="off" class="on" aria-pressed="true">Apagada</button>
+          <button type="button" data-cym="waves" aria-pressed="false">Agua · Ondas</button>
+          <button type="button" data-cym="nodal" aria-pressed="false">Agua · Patrón nodal</button>
+          <button type="button" data-cym="drops" aria-pressed="false">Agua · Gotas</button>
+        </div>
+        <div class="cym-int">
+          <span class="cap">Intensidad</span>
+          <input type="range" id="cymInt" min="0" max="100" value="70" aria-label="Intensidad de la cimática" />
+          <span class="vol-v mono" id="cymIntV">70%</span>
+        </div>
+        <div class="cym-cells">
+          <div class="cell"><div class="k">Modo</div><div class="v mono" id="cym-mode">Apagada</div></div>
+          <div class="cell"><div class="k">Patrón visual</div><div class="v mono" id="cym-param">—</div></div>
+          <div class="cell"><div class="k">Intensidad</div><div class="v mono" id="cym-int-r">70%</div></div>
+        </div>
+        <div class="cym-notes" id="cym-notes"><span class="lbl">Notas en el agua:</span><span class="pchip">toca una tecla…</span></div>
+        <details class="cym-how">
+          <summary>Cómo está estructurada</summary>
+          <ol>
+            <li><b>Entrada:</b> cada nota que tienes oprimida aporta su frecuencia en Hz según la afinación activa (A4 = 440, Matriz o A4 = 432), su amplitud —qué tan fuerte y sostenida suena— y su color HEX de la matriz.</li>
+            <li><b>Mapeo logarítmico frecuencia → patrón:</b> la frecuencia se convierte con escala logarítmica (la misma lógica de la matriz, por octavas) en un número de onda espacial: de ahí salen los <b>anillos</b> y <b>lóbulos</b> visibles. Una nota grave dibuja pocos anillos anchos; una aguda, muchos y finos. La fase del dibujo avanza a una velocidad reducida y legible, no a los Hz reales, para que el ojo pueda seguirla sin aliasing.</li>
+            <li><b>Suma de campos por polifonía:</b> si tocas varias notas a la vez, sus campos de onda se suman punto a punto en el cuenco y se interfieren entre sí; al soltar una tecla, su campo decae suave hasta desaparecer.</li>
+            <li><b>Render en canvas:</b> el campo sumado se pinta según el modo —<b>Ondas</b> lo muestra como superficie de agua con ondas concéntricas, <b>Patrón nodal</b> resalta las líneas donde el campo se cancela (geometría tipo Chladni) y <b>Gotas</b> mueve y hace brillar partículas según la amplitud y los nodos. El campo se calcula en baja resolución interna y se escala al cuenco para que vaya fluido en el móvil.</li>
+          </ol>
+          <p>Es una <b>simulación visual</b> inspirada en la cimática: no es una medición física de agua real ni usa micrófono; solo visualiza las notas que el propio piano está sonando.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- ANALIZADOR VISUAL (fila superior, panel oscuro) -->
+  <section class="analyzer dark-panel" id="analyzer" aria-label="Analizador en tiempo real">
+    <p class="ana-status" id="a-status">En espera — toca una tecla para empezar a medir. El analizador escucha la salida del piano, sin micrófono.</p>
+<div id="anaPeakBig" aria-live="polite">
+      <div class="apb-freq mono" id="apbFreq">—</div>
+      <div class="apb-note" id="apbNote">Sin señal — toca una tecla</div>
+      <div class="apb-grid">
+        <div><div class="k">Desviación</div><div class="v mono" id="apbCents">—</div></div>
+        <div><div class="k">Nivel pico</div><div class="v mono" id="apbDb">—</div></div>
+      </div>
+    </div>
+<canvas class="ana" id="cvSpec" aria-label="Espectro de frecuencias de 20 Hz a 20 kHz"></canvas>
+    <canvas class="ana" id="cvWave" aria-label="Forma de onda"></canvas>
+    <div class="ana-cells">
+      <div class="cell"><div class="k">Frecuencia pico</div><div class="v mono" id="a-freq">—</div></div>
+      <div class="cell"><div class="k">Nota más cercana</div><div class="v mono" id="a-note">—</div></div>
+      <div class="cell"><div class="k">Desviación</div><div class="v mono" id="a-cents">—</div></div>
+      <div class="cell"><div class="k">Nivel pico</div><div class="v mono" id="a-db">—</div></div>
+    </div>
+  </section>
+  </div>
+
+  <!-- PIANO -->
+  <section class="piano-shell">
+    <div class="rail-top"><span>C0 — C10 · 121 teclas</span><span class="dotline">El punto de color de cada tecla es su HEX de la matriz</span></div>
+    <div class="scroller" id="scroller"><div class="piano" id="piano"></div></div>
+    <div class="scrollhint"><span>◀ Desliza en horizontal para recorrer las 10 octavas</span><span class="mono" id="scrollPos">C4</span></div>
+  </section>
+
+  <!-- BARRA DEL ANALIZADOR BAJO EL PIANO -->
+  <section class="analyzer-bar" id="analyzerBar" aria-label="Controles del analizador">
+<div class="ana-head">
+      <h2>Analizador en tiempo real</h2>
+      <div class="ana-btns">
+        <button type="button" id="anaOn" class="on" aria-pressed="true">Encendido</button>
+        <button type="button" id="anaFreeze" aria-pressed="false">Congelar</button>
+      </div>
+    </div>
+<div class="ana-selbar" aria-label="Selección actual">
+      <span class="cap">Selección actual</span>
+      <span class="selchip" id="chipView"><b>Vista</b>—</span>
+      <span class="selchip" id="chipTune"><b>Afinación</b>—</span>
+      <span class="selchip" id="chipCym"><b>Cimática</b>—</span>
+      <span class="selchip" id="chipBpm"><b>Tempo</b>—</span>
+      <span class="selchip" id="chipSeq"><b>Secuencia</b>Detenida</span>
+      <span class="selchip" id="chipNote"><b>Sonando</b>—</span>
+    </div>
+<div class="ana-showrow" role="group" aria-label="Mostrar en el analizador">
+      <span class="cap">Mostrar</span>
+      <button type="button" data-anamode="both" class="on" aria-pressed="true">Ambos</button>
+      <button type="button" data-anamode="spec" aria-pressed="false">Espectro</button>
+      <button type="button" data-anamode="wave" aria-pressed="false">Onda</button>
+      <button type="button" data-anamode="peak" aria-pressed="false">Pico</button>
+    </div>
+  </section>
+
+    <!-- ACORDES Y SECUENCIA -->
+  <section class="seqpanel" id="seqpanel" aria-label="Acordes y secuencia">
+    <div class="seq-head">
+      <h2>Acordes y secuencia</h2>
+      <div class="seq-row" style="margin:0">
+        <span class="mdot" id="metroDot" aria-hidden="true"></span>
+        <span class="mono" id="metroLbl" style="font-size:12.5px;font-weight:700;color:var(--muted)">Metrónomo</span>
+      </div>
+    </div>
+    <p class="seq-status" id="seqStatus">Inserta acordes o pulsa <b>Grabar</b> y toca el piano: la secuencia se guarda en este dispositivo y suena con la afinación activa.</p>
+    <div class="seq-grid">
+      <div class="seq-block">
+        <h3>Tempo</h3>
+        <div class="seq-row">
+          <button type="button" id="bpmMinus" aria-label="Bajar tempo">−</button>
+          <input type="range" id="bpmRange" min="40" max="240" step="1" value="100" aria-label="Tempo en BPM" />
+          <button type="button" id="bpmPlus" aria-label="Subir tempo">+</button>
+          <input type="number" id="bpmNum" min="40" max="240" step="1" value="100" aria-label="Tempo en pulsos por minuto" />
+          <span style="font-weight:800">BPM</span>
+          <button type="button" id="bpmTap">Tap tempo</button>
+        </div>
+        <div class="seq-row">
+          <span class="cap">Metrónomo</span>
+          <button type="button" id="btnMetroSnd" aria-pressed="false">Sonido: apagado</button>
+          <button type="button" id="btnCountIn" aria-pressed="false">Cuenta de entrada (4 pulsos): no</button>
+        </div>
+        <p class="seq-status" id="bpmInfo" style="margin:0">100 BPM · 0.60 s por pulso. Cambiar el tempo no borra la secuencia: solo cambia cuánto dura cada pulso al grabar y reproducir.</p>
+      </div>
+      <div class="seq-block">
+        <h3>Insertar acorde</h3>
+        <div class="seq-row">
+          <span class="cap">Raíz</span>
+          <select id="chordRoot" aria-label="Nota raíz del acorde"></select>
+          <span class="cap">Octava</span>
+          <select id="chordOct" aria-label="Octava de la raíz"></select>
+          <span class="cap">Tipo</span>
+          <select id="chordType" aria-label="Tipo de acorde">
+            <option value="maj">Mayor</option>
+            <option value="min">Menor</option>
+            <option value="dim">Disminuido</option>
+            <option value="aug">Aumentado</option>
+            <option value="sus2">Sus2</option>
+            <option value="sus4">Sus4</option>
+            <option value="dom7">7</option>
+            <option value="maj7">Maj7</option>
+            <option value="m7">m7</option>
+            <option value="m7b5">m7♭5</option>
+            <option value="add9">Add9</option>
+          </select>
+        </div>
+        <div class="seq-row">
+          <span class="cap">Inversión</span>
+          <select id="chordInv" aria-label="Inversión del acorde">
+            <option value="0">Fundamental</option>
+            <option value="1">1ª inversión</option>
+            <option value="2">2ª inversión</option>
+            <option value="3">3ª inversión</option>
+          </select>
+          <span class="cap">Duración</span>
+          <select id="chordDur" aria-label="Duración del acorde en pulsos">
+            <option value="0.5">0.5 pulsos</option>
+            <option value="1">1 pulso</option>
+            <option value="2" selected>2 pulsos</option>
+            <option value="4">4 pulsos</option>
+          </select>
+        </div>
+        <div class="chord-out mono" id="chordOut">—</div>
+        <p class="chord-warn" id="chordWarn"></p>
+        <div class="seq-row" style="margin:0">
+          <button type="button" id="btnPreview">Escuchar acorde</button>
+          <button type="button" id="btnInsert">Insertar acorde</button>
+        </div>
+      </div>
+      <div class="seq-block">
+        <h3>Grabar y reproducir</h3>
+        <div class="seq-row">
+          <button type="button" id="btnRec" aria-pressed="false">● Grabar</button>
+          <button type="button" id="btnPlay" aria-pressed="false">▶ Reproducir</button>
+          <button type="button" id="btnLoop" aria-pressed="false">Repetir en bucle: no</button>
+        </div>
+        <div class="seq-row">
+          <span class="cap">Cuantización</span>
+          <select id="quantSel" aria-label="Cuantización de la grabación">
+            <option value="off">Sin cuantizar</option>
+            <option value="4">1/4 · negra (1 pulso)</option>
+            <option value="8">1/8 · corchea (0.5 pulsos)</option>
+            <option value="16">1/16 · semicorchea (0.25 pulsos)</option>
+          </select>
+        </div>
+        <div class="seq-row" style="margin:0">
+          <button type="button" id="btnDelLast">Borrar último</button>
+          <button type="button" id="btnClear">Limpiar todo</button>
+        </div>
+      </div>
+      <div class="seq-block">
+        <h3>Secuencia</h3>
+        <div class="seq-list" id="seqList"></div>
+        <div class="seq-totals mono" id="seqTotals">Duración total: 0 pulsos · 0.0 s</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="cols">
+    <div class="card">
+      <h2>Las dos etiquetas de cada tecla</h2>
+      <p><b>1 · Estilo inglés (arriba):</b> letra + alteración + octava, p. ej. <span class="mono">C#4</span>, <span class="mono">F7</span>.</p>
+      <p><b>2 · Formato de quintas (abajo):</b> la misma altura escrita como aparece en el <b>círculo de quintas</b>, con su posición <b>Q</b>. En las teclas negras se usa el enarmónico bemol: <span class="mono">Db4 · Q−5</span>, <span class="mono">Eb4 · Q−3</span>, <span class="mono">Gb4 · Q−6</span>, <span class="mono">Ab4 · Q−4</span>, <span class="mono">Bb4 · Q−2</span>.</p>
+      <p><b>¿Qué es Q?</b> Q cuenta los pasos en el círculo de quintas desde Do. <b>Q0 = C</b>. Cada quinta justa hacia arriba (sentido horario) suma 1: G, D, A, E, B… Cada quinta hacia abajo resta 1: F es Q−1, y los bemoles siguen bajando (Bb −2, Eb −3…). Q positivo = lado de sostenidos; Q negativo = lado de bemoles.</p>
+      <div class="qrow" id="qrow"></div>
+    </div>
+    <div class="card">
+      <h2>Afinación y color de la matriz</h2>
+      <p>Fuente de notas y colores: <b>Matriz_Logaritmica_1_fczn.xlsx</b> — 121 semitonos. La afinación se elige con el selector: por defecto suena en <b>temperamento igual estándar (A4 = 440 Hz)</b>, como un piano de concierto; el modo <b>Matriz</b> recupera las frecuencias originales del archivo (<span class="mono">f = 20 × 2^(n/12)</span>, C4 = 320.00 Hz, A4 = 538.17 Hz) y el modo <b>A4 = 432</b> baja la referencia a 432 Hz. El color HEX, la longitud de onda y el semitono N de cada tecla siempre son los de la matriz.</p>
+      <div class="spectrum" aria-hidden="true"></div>
+      <table class="spec">
+        <tr><th>Referencia</th><th>Nota</th><th>Hz</th><th>HEX</th></tr>
+        <tr><td class="mono">N 0</td><td class="mono">C0</td><td class="mono">20.00</td><td class="mono">#680000</td></tr>
+        <tr><td class="mono">N 48</td><td class="mono">C4</td><td class="mono">320.00</td><td class="mono">#E6FF00</td></tr>
+        <tr><td class="mono">N 57</td><td class="mono">A4</td><td class="mono">538.17</td><td class="mono">#98FF00</td></tr>
+        <tr><td class="mono">N 120</td><td class="mono">C10</td><td class="mono">20,480.00</td><td class="mono">#680068</td></tr>
+      </table>
+      <p style="margin-top:10px">Al tocar, la tecla activa se enciende con su color espectográfico HEX como resplandor, sin dejar de ser blanca o negra.</p>
+      <p class="kbd-hint">Con teclado de computadora: <kbd>A</kbd><kbd>W</kbd><kbd>S</kbd><kbd>E</kbd><kbd>D</kbd><kbd>F</kbd><kbd>T</kbd><kbd>G</kbd><kbd>Y</kbd><kbd>H</kbd><kbd>U</kbd><kbd>J</kbd><kbd>K</kbd> toca desde el Do de la octava base (<span id="kbBase">4</span>); <kbd>Z</kbd> / <kbd>X</kbd> bajan / suben esa octava.</p>
+    </div>
+  </div>
+
+  <footer>Matriz logarítmica de semitonos (10 octavas: 20 Hz – 20,480 Hz) y color espectográfico · ARQ_MAPTAX_AUT-INT-VAPV980528. El sonido se sintetiza en tu dispositivo con Web Audio: fundamental exacta de la matriz + armónicos con caída tipo piano.</footer>
+</div>
+
+<script>
+(function(){
+"use strict";
+/* ============ DATA — Matriz_Logaritmica_1_fczn.xlsx ============ */
+/* HEX espectrografico por semitono N = 0..120 (columna K de la matriz) */
+var HEX = ["#680000","#700000","#780000","#800000","#880000","#8F0000","#970000","#9E0000","#A60000","#AD0000","#B40000","#BC0000","#C30000","#CA0000","#D10000","#D80000","#DF0000","#E60000","#ED0000","#F40000","#FB0000","#FF0700","#FF1600","#FF2300","#FF2F00","#FF3B00","#FF4700","#FF5200","#FF5C00","#FF6700","#FF7100","#FF7B00","#FF8500","#FF8F00","#FF9900","#FFA300","#FFAC00","#FFB600","#FFBF00","#FFC900","#FFD200","#FFDB00","#FFE400","#FFED00","#FFF600","#FFFF00","#F7FF00","#EEFF00","#E6FF00","#DEFF00","#D5FF00","#CDFF00","#C4FF00","#BBFF00","#B2FF00","#AAFF00","#A1FF00","#98FF00","#8FFF00","#85FF00","#7CFF00","#73FF00","#69FF00","#5FFF00","#55FF00","#4BFF00","#41FF00","#36FF00","#2BFF00","#20FF00","#13FF00","#05FF00","#00FF24","#00FF4A","#00FF6D","#00FF8D","#00FFAD","#00FFCB","#00FFE9","#00FCFF","#00F0FF","#00E5FF","#00D9FF","#00CDFF","#00C1FF","#00B5FF","#00A8FF","#009CFF","#008FFF","#0082FF","#0075FF","#0068FF","#005AFF","#004CFF","#003DFF","#002EFF","#001EFF","#000CFF","#0A00FF","#1A00FF","#2700FF","#3400FF","#4100FF","#4D00FF","#5900FF","#6400FF","#6B00F6","#7100EC","#7700E3","#7B00D9","#7E00CF","#8000C5","#8100BC","#8100B2","#8100A8","#7F009D","#7D0093","#790089","#74007E","#6F0073","#680068"];
+var PC = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+var BLACK = {1:1,3:1,6:1,8:1,10:1};
+/* Formato de quintas por clase de altura: [nombre en el circulo, Q] */
+var QMAP = [
+  ["C",0],["Db",-5],["D",2],["Eb",-3],["E",4],["F",-1],
+  ["Gb",-6],["G",1],["Ab",-4],["A",3],["Bb",-2],["B",5]
+];
+var MINUS = "\u2212";
+function qStr(q){ return "Q" + (q>0 ? "+"+q : q<0 ? MINUS+Math.abs(q) : "0"); }
+/* ============ AFINACIONES ============ */
+/* midi de la nota n: C0 (n=0) = midi 12 ... C10 (n=120) = midi 132.
+   f = A4ref x 2^((midi-69)/12). En modo Matriz, A4ref = 20 x 2^(57/12),
+   lo que reproduce exactamente f = 20 x 2^(n/12) del XLSX. */
+var TUNINGS = {
+  std:    { label:"Est\u00E1ndar A4=440",   a4:440,                    expr:'f = 440 \u00D7 2<sup>((midi\u221269)/12)</sup>', note:"Temperamento igual est\u00E1ndar \u00B7 A4 = 440" },
+  matriz: { label:"Matriz A4=538.17",      a4:20*Math.pow(2, 57/12),   expr:'f = 20 \u00D7 2<sup>(n/12)</sup>',               note:"Afinaci\u00F3n original de tu matriz \u2014 no es A4 = 440" },
+  a432:   { label:"A4=432",                a4:432,                    expr:'f = 432 \u00D7 2<sup>((midi\u221269)/12)</sup>', note:"Referencia alternativa \u00B7 A4 = 432" }
+};
+var tuning = "std";
+var currentNote = 48; /* ultima nota mostrada en el panel (C4 al abrir) */
+function freqOf(n){ return TUNINGS[tuning].a4 * Math.pow(2, ((n+12)-69)/12); }
+function fmtHz(f){ return f.toLocaleString("en-US",{minimumFractionDigits:2, maximumFractionDigits:2}); }
+function noteData(n){
+  var pc = n % 12, oct = Math.floor(n/12);
+  var en = PC[pc] + oct;
+  var qn = QMAP[pc][0] + oct, q = QMAP[pc][1];
+  return { n:n, pc:pc, oct:oct, en:en, qName:qn, q:q,
+           qLabel: qn + " \u00B7 " + qStr(q),
+           freq: freqOf(n), hex: HEX[n],
+           cents: n*100, nm: (700 - n*(320/120)) };
+}
+
+/* ============ BUILD PIANO ============ */
+var piano = document.getElementById("piano");
+var scroller = document.getElementById("scroller");
+var keyEls = {};   /* n -> element */
+var whiteIndexOf = {}; /* n -> white index (for blacks) */
+(function build(){
+  var whites = document.createElement("div"); whites.className = "whites";
+  var wi = 0, fragW = document.createDocumentFragment(), blacks = [];
+  for (var n=0; n<=120; n++){
+    var d = noteData(n);
+    if (!BLACK[d.pc]){
+      whiteIndexOf[n] = wi;
+      var w = document.createElement("div");
+      w.className = "wk" + (d.pc===0 ? " is-c" : "");
+      w.setAttribute("role","button");
+      w.setAttribute("aria-label", d.en + ", " + d.qLabel + ", " + fmtHz(d.freq) + " Hz");
+      w.dataset.n = n; w.style.setProperty("--nc", d.hex);
+      w.innerHTML = '<span class="lab"><span class="en">'+d.en+'</span>' +
+        '<span class="qf">'+d.qLabel+'</span>' +
+        (d.pc===0 ? '<span class="onm">N '+n+'</span>' : '') +
+        '</span><span class="strip"></span>';
+      fragW.appendChild(w); keyEls[n] = w; wi++;
+    } else { blacks.push({n:n, d:d, afterWhite: wi-1}); }
+  }
+  whites.appendChild(fragW); piano.appendChild(whites);
+  blacks.forEach(function(b){
+    var el = document.createElement("div");
+    el.className = "bk";
+    el.setAttribute("role","button");
+    el.setAttribute("aria-label", b.d.en + ", " + b.d.qLabel + ", " + fmtHz(b.d.freq) + " Hz");
+    el.dataset.n = b.n; el.style.setProperty("--nc", b.d.hex);
+    el.style.left = "calc(var(--ww) * " + (b.afterWhite+1) + ")";
+    el.innerHTML = '<span class="lab"><span class="en">'+b.d.en+'</span>' +
+      '<span class="qf">'+b.d.qLabel+'</span><span class="dot"></span></span>';
+    piano.appendChild(el); keyEls[b.n] = el;
+  });
+})();
+
+/* ============ AUDIO ============ */
+var AC = null, master = null, comp = null, analyser = null;
+function ensureAudio(){
+  if (AC) { if (AC.state === "suspended") AC.resume(); return; }
+  var Ctx = window.AudioContext || window.webkitAudioContext;
+  AC = new Ctx({ latencyHint: "interactive" });
+  comp = AC.createDynamicsCompressor();
+  comp.threshold.value = -18; comp.knee.value = 22; comp.ratio.value = 8;
+  comp.attack.value = 0.002; comp.release.value = 0.18;
+  master = AC.createGain();
+  master.gain.value = Math.pow(document.getElementById("vol").value/100, 1.4) * 0.9;
+  /* AnalyserNode en serie a la salida: escucha lo que suena, sin microfono.
+     No altera la senal: comp -> analyser -> destino. */
+  analyser = AC.createAnalyser();
+  analyser.fftSize = 16384;
+  analyser.smoothingTimeConstant = 0.82;
+  master.connect(comp); comp.connect(analyser); analyser.connect(AC.destination);
+  anaStart();
+}
+document.getElementById("vol").addEventListener("input", function(){
+  document.getElementById("volV").textContent = this.value + "%";
+  if (master) master.gain.setTargetAtTime(Math.pow(this.value/100,1.4)*0.9, AC.currentTime, 0.02);
+});
+
+var voices = {}; /* key: pointerId|src -> voice */
+function startVoice(id, n){
+  ensureAudio();
+  if (voices[id]) stopVoice(id, true);
+  var d = noteData(n), f = d.freq, t = AC.currentTime;
+  var out = AC.createGain(); out.gain.value = 0;
+  var flt = AC.createBiquadFilter(); flt.type = "lowpass";
+  flt.frequency.value = Math.max(700, Math.min(15000, f*6)); flt.Q.value = 0.4;
+  flt.connect(out); out.connect(master);
+  var oscs = [], peak = 0.85;
+  var harm = [1, 0.55, 0.30, 0.16, 0.08];
+  for (var h=1; h<=5; h++){
+    if (f*h > 19500) break;
+    var o = AC.createOscillator(); o.type = "sine"; o.frequency.value = f*h;
+    var g = AC.createGain();
+    /* higher harmonics quieter + softer on very low/high extremes */
+    g.gain.value = harm[h-1] * (h===1 ? 1 : 1/(1 + f/2500));
+    o.connect(g); g.connect(flt); o.start(t); oscs.push(o);
+  }
+  /* gentle attack, decay to a held sustain level — stays while key is held */
+  out.gain.setValueAtTime(0, t);
+  out.gain.linearRampToValueAtTime(peak, t + 0.005);
+  out.gain.exponentialRampToValueAtTime(peak*0.52, t + 0.45);
+  out.gain.setTargetAtTime(peak*0.42, t + 0.45, 1.6);
+  voices[id] = { n:n, out:out, oscs:oscs };
+  seqNoteOn(id, n);
+  keyEls[n].classList.add("active");
+  cymNoteOn(id, n);
+  updateReadout(d); refreshPlaying();
+}
+function stopVoice(id, instant){
+  var v = voices[id]; if (!v) return; delete voices[id];
+  seqNoteOff(id);
+  cymNoteOff(id);
+  var el = keyEls[v.n];
+  var stillHeld = false;
+  for (var k in voices) if (voices[k].n === v.n) stillHeld = true;
+  if (el && !stillHeld) el.classList.remove("active");
+  if (!AC) return;
+  var t = AC.currentTime;
+  try{
+    v.out.gain.cancelScheduledValues(t);
+    v.out.gain.setTargetAtTime(0, t, instant ? 0.015 : 0.07);
+    var stopAt = t + (instant ? 0.12 : 0.55);
+    v.oscs.forEach(function(o){ try{ o.stop(stopAt); }catch(e){} });
+    setTimeout(function(){ try{ v.out.disconnect(); }catch(e){} }, (instant?200:700));
+  }catch(e){}
+  refreshPlaying();
+}
+function stopAll(){
+  for (var k in voices) stopVoice(k, true);
+  pointers = {};
+}
+
+/* ============ READOUT ============ */
+var rEn=document.getElementById("r-en"), rQf=document.getElementById("r-qf"),
+    rFreq=document.getElementById("r-freq"), rN=document.getElementById("r-n"),
+    rOct=document.getElementById("r-oct"), rCents=document.getElementById("r-cents"),
+    rNm=document.getElementById("r-nm"), rHex=document.getElementById("r-hex"),
+    rSw=document.getElementById("r-sw"), rSwc=document.getElementById("r-swcode"),
+    readout=document.getElementById("readout"), playing=document.getElementById("playing");
+function updateReadout(d){
+  currentNote = d.n;
+  rEn.textContent = d.en;
+  rQf.textContent = "Quintas: " + d.qLabel;
+  rFreq.textContent = fmtHz(d.freq) + " Hz";
+  rN.textContent = d.n; rOct.textContent = d.oct;
+  rCents.textContent = d.cents;
+  rNm.textContent = d.nm.toFixed(2) + " nm";
+  rHex.textContent = d.hex; rSwc.textContent = d.hex;
+  readout.style.setProperty("--rc", d.hex);
+}
+function refreshPlaying(){
+  var seen = {}, list = [];
+  for (var k in voices){ if(!seen[voices[k].n]){ seen[voices[k].n]=1; list.push(voices[k].n); } }
+  list.sort(function(a,b){return a-b;});
+  if (!list.length){
+    playing.innerHTML = '<span class="lbl">Sonando ahora:</span><span class="pchip">toca una tecla\u2026</span>';
+    refreshSelChips();
+    return;
+  }
+  var html = '<span class="lbl">Sonando ahora:</span>';
+  list.forEach(function(n){ var d = noteData(n);
+    html += '<span class="pchip"><i style="background:'+d.hex+'"></i>'+d.en+' \u00B7 '+d.qLabel.split(" \u00B7 ")[1]+' \u00B7 '+fmtHz(d.freq)+' Hz</span>';
+  });
+  playing.innerHTML = html;
+  refreshSelChips();
+}
+
+/* ============ POINTER PLAYING (multitouch, no stuck notes) ============ */
+var pointers = {}; /* pointerId -> n */
+function keyFromEvent(e){
+  var t = document.elementFromPoint(e.clientX, e.clientY);
+  while (t && t !== piano){ if (t.dataset && t.dataset.n !== undefined) return t; t = t.parentElement; }
+  return null;
+}
+piano.addEventListener("pointerdown", function(e){
+  var el = e.target.closest ? e.target.closest("[data-n]") : null;
+  if (!el) return;
+  e.preventDefault();
+  var n = +el.dataset.n;
+  pointers[e.pointerId] = n;
+  startVoice("p"+e.pointerId, n);
+});
+piano.addEventListener("pointermove", function(e){
+  if (!(e.pointerId in pointers)) return;
+  var el = keyFromEvent(e); if (!el) return;
+  var n = +el.dataset.n;
+  if (n !== pointers[e.pointerId]){
+    stopVoice("p"+e.pointerId);
+    pointers[e.pointerId] = n;
+    startVoice("p"+e.pointerId, n);
+  }
+});
+function endPointer(e){
+  if (e.pointerId in pointers){ stopVoice("p"+e.pointerId); delete pointers[e.pointerId]; }
+}
+piano.addEventListener("pointerup", endPointer);
+piano.addEventListener("pointercancel", endPointer);
+window.addEventListener("pointerup", endPointer);
+window.addEventListener("pointercancel", endPointer);
+window.addEventListener("blur", stopAll);
+document.addEventListener("visibilitychange", function(){ if (document.hidden) stopAll(); });
+
+/* ============ OCTAVE NAV ============ */
+var octBtns = document.getElementById("octBtns");
+var octEls = [];
+for (var o=0; o<=10; o++){
+  (function(oct){
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "oct mono"; b.textContent = "C"+oct;
+    b.setAttribute("aria-label","Ir a la octava "+oct);
+    b.addEventListener("click", function(){ goToOctave(oct, true); });
+    octBtns.appendChild(b); octEls.push(b);
+  })(o);
+}
+function whiteWidth(){ return parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--ww")) || 54; }
+function goToOctave(oct, smooth){
+  var targetN = oct*12, wi = whiteIndexOf[targetN];
+  var x = wi * whiteWidth() - 14;
+  scroller.scrollTo({ left: Math.max(0,x), behavior: smooth ? "smooth" : "auto" });
+  markOctave(oct);
+  var el = keyEls[targetN];
+  if (el){ el.style.transition = "none"; setTimeout(function(){ el.style.transition=""; }, 350); }
+}
+function markOctave(oct){
+  octEls.forEach(function(b,i){ b.classList.toggle("on", i===oct); });
+  document.getElementById("scrollPos").textContent = "C"+oct+" \u00B7 N "+(oct*12);
+}
+document.getElementById("goC4").addEventListener("click", function(){ goToOctave(4, true); });
+scroller.addEventListener("scroll", function(){
+  var wi = Math.round((scroller.scrollLeft + scroller.clientWidth*0.3) / whiteWidth());
+  var oct = Math.max(0, Math.min(10, Math.floor(wi/7)));
+  octEls.forEach(function(b,i){ b.classList.toggle("on", i===oct); });
+  document.getElementById("scrollPos").textContent = "Octava ~" + oct;
+}, { passive:true });
+
+/* initial view: two octaves around C4 (C3 at left edge) */
+requestAnimationFrame(function(){ requestAnimationFrame(function(){
+  var wi = whiteIndexOf[36]; /* C3 */
+  scroller.scrollLeft = Math.max(0, wi * whiteWidth() - 10);
+  markOctave(4);
+});});
+
+/* ============ Q LEGEND CHIPS ============ */
+var order = [5,0,7,2,9,4,11,1,3,6,8,10]; /* F C G D A E B then flats Db Eb Gb Ab Bb by Q */
+var qrow = document.getElementById("qrow");
+[["F",-1],["C",0],["G",1],["D",2],["A",3],["E",4],["B",5],["Bb",-2],["Eb",-3],["Ab",-4],["Db",-5],["Gb",-6]].forEach(function(p){
+  var s = document.createElement("span"); s.className = "qchip mono";
+  s.innerHTML = p[0] + "<small>" + qStr(p[1]) + "</small>";
+  qrow.appendChild(s);
+});
+
+/* ============ COMPUTER KEYBOARD ============ */
+var kbBase = 4;
+var KB = { a:0, w:1, s:2, e:3, d:4, f:5, t:6, g:7, y:8, h:9, u:10, j:11, k:12, o:13, l:14 };
+var kbHeld = {};
+window.addEventListener("keydown", function(e){
+  if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+  var k = e.key.toLowerCase();
+  if (k === "z"){ kbBase = Math.max(0, kbBase-1); document.getElementById("kbBase").textContent = kbBase; return; }
+  if (k === "x"){ kbBase = Math.min(9, kbBase+1); document.getElementById("kbBase").textContent = kbBase; return; }
+  if (!(k in KB)) return;
+  var n = kbBase*12 + KB[k]; if (n > 120) return;
+  kbHeld[k] = n; startVoice("kb"+k, n);
+  var el = keyEls[n]; if (el) el.scrollIntoView({ block:"nearest", inline:"nearest" });
+});
+window.addEventListener("keyup", function(e){
+  var k = e.key.toLowerCase();
+  if (k in kbHeld){ stopVoice("kb"+k); delete kbHeld[k]; }
+});
+
+/* ============ SELECTOR DE AFINACION ============ */
+var tuneBtns = document.getElementById("tuneBtns");
+var tuneEls = {};
+Object.keys(TUNINGS).forEach(function(key){
+  var b = document.createElement("button");
+  b.type = "button"; b.className = "tune"; b.textContent = TUNINGS[key].label;
+  b.setAttribute("aria-label", "Afinaci\u00F3n " + TUNINGS[key].label);
+  b.setAttribute("aria-pressed", key === tuning ? "true" : "false");
+  b.addEventListener("click", function(){ setTuning(key); });
+  tuneBtns.appendChild(b); tuneEls[key] = b;
+});
+function setTuning(key){
+  if (!TUNINGS[key]) return;
+  stopAll(); /* ninguna nota queda sonando con la afinacion anterior */
+  for (var k in kbHeld) delete kbHeld[k];
+  tuning = key;
+  Object.keys(tuneEls).forEach(function(k){
+    tuneEls[k].classList.toggle("on", k === key);
+    tuneEls[k].setAttribute("aria-pressed", k === key ? "true" : "false");
+  });
+  var T = TUNINGS[key];
+  document.getElementById("tuneNote").textContent = "Activa: " + T.label;
+  document.getElementById("f-expr").innerHTML = T.expr;
+  document.getElementById("f-refs").textContent =
+    "C4 = " + fmtHz(freqOf(48)) + " Hz \u00B7 A4 = " + fmtHz(freqOf(57)) + " Hz";
+  document.getElementById("f-note").textContent = T.note;
+  /* etiquetas accesibles de las 121 teclas con la frecuencia del modo activo */
+  for (var n=0; n<=120; n++){
+    var d = noteData(n), el = keyEls[n];
+    if (el) el.setAttribute("aria-label", d.en + ", " + d.qLabel + ", " + fmtHz(d.freq) + " Hz");
+  }
+  updateReadout(noteData(currentNote));
+  refreshPlaying();
+}
+setTuning("std");
+
+/* ============ SELECTOR DE VISTA (Auto / Movil / Escritorio) ============ */
+/* Solo cambia el estilo (clases vm/vd en <html>); no toca audio, afinacion,
+   volumen ni la ultima nota. La preferencia se guarda en localStorage. */
+var VIEW_KEY = "piano-interactivo-vista";
+var viewPref = "auto";
+try{
+  var savedView = localStorage.getItem(VIEW_KEY);
+  if (savedView === "auto" || savedView === "mobile" || savedView === "desktop") viewPref = savedView;
+}catch(e){}
+var viewMq = window.matchMedia("(max-width: 760px)");
+var viewBtns = document.getElementById("viewBtns");
+var viewEls = {};
+[["auto","Auto"],["mobile","M\u00F3vil"],["desktop","Escritorio"]].forEach(function(p){
+  var b = document.createElement("button");
+  b.type = "button"; b.className = "view"; b.textContent = p[1];
+  b.setAttribute("aria-label", "Vista " + p[1]);
+  b.setAttribute("aria-pressed", p[0] === viewPref ? "true" : "false");
+  b.addEventListener("click", function(){ setView(p[0]); });
+  viewBtns.appendChild(b); viewEls[p[0]] = b;
+});
+function effectiveView(){ return viewPref === "auto" ? (viewMq.matches ? "mobile" : "desktop") : viewPref; }
+function applyView(){
+  var eff = effectiveView();
+  var rootEl = document.documentElement;
+  /* conserva la posicion del teclado: misma tecla blanca junto al borde izquierdo */
+  var oldW = whiteWidth();
+  var hadScroll = scroller.scrollLeft > 0;
+  var whitePos = oldW ? scroller.scrollLeft / oldW : 0;
+  rootEl.classList.toggle("vm", eff === "mobile");
+  rootEl.classList.toggle("vd", eff === "desktop");
+  Object.keys(viewEls).forEach(function(k){
+    viewEls[k].classList.toggle("on", k === viewPref);
+    viewEls[k].setAttribute("aria-pressed", k === viewPref ? "true" : "false");
+  });
+  document.getElementById("viewNote").textContent =
+    viewPref === "auto" ? ("Auto \u00B7 ahora " + (eff === "mobile" ? "M\u00F3vil" : "Escritorio"))
+                        : ("Forzada: " + (eff === "mobile" ? "M\u00F3vil" : "Escritorio"));
+  refreshSelChips();
+  if (hadScroll){
+    requestAnimationFrame(function(){
+      scroller.scrollLeft = Math.max(0, Math.round(whitePos * whiteWidth()) - 10);
+    });
+  }
+}
+function setView(v){
+  if (v !== "auto" && v !== "mobile" && v !== "desktop") return;
+  viewPref = v;
+  try{ localStorage.setItem(VIEW_KEY, v); }catch(e){}
+  applyView();
+}
+function onViewMq(){ if (viewPref === "auto") applyView(); }
+if (viewMq.addEventListener) viewMq.addEventListener("change", onViewMq);
+else if (viewMq.addListener) viewMq.addListener(onViewMq);
+applyView();
+
+/* ============ ANALIZADOR EN TIEMPO REAL ============ */
+/* Lee la salida real del piano via AnalyserNode (sin microfono).
+   El bucle requestAnimationFrame solo corre encendido, sin congelar,
+   con la pestana visible y el panel dentro de la pantalla. */
+var anaOn = true, anaFrozen = false, anaVisible = true, anaRaf = null;
+var anaPanel = document.getElementById("analyzer");
+var cvSpec = document.getElementById("cvSpec"), cvWave = document.getElementById("cvWave");
+var aStatus = document.getElementById("a-status"), aFreq = document.getElementById("a-freq"),
+    aNote = document.getElementById("a-note"), aCents = document.getElementById("a-cents"),
+    aDb = document.getElementById("a-db");
+var anaOnBtn = document.getElementById("anaOn"), anaFrzBtn = document.getElementById("anaFreeze");
+var freqData = null, timeData = null, byteTime = null;
+var cacheFreq = null, cacheTime = null, cacheNotes = [];
+var ANA_MIN = 20, ANA_MAX = 20000;
+var ANA_MARKS = [20,50,100,200,500,1000,2000,5000,10000,20000];
+var ANA_LABELS = ["20","50","100","200","500","1k","2k","5k","10k","20k"];
+
+function anaDark(){ return true; } /* los paneles superiores son siempre oscuros, como en la referencia */
+function fitCanvas(cv){
+  var dpr = Math.min(2, window.devicePixelRatio || 1);
+  var w = cv.clientWidth, h = cv.clientHeight;
+  if (!w || !h) return false;
+  var W = Math.round(w * dpr), H = Math.round(h * dpr);
+  if (cv.width !== W || cv.height !== H){ cv.width = W; cv.height = H; }
+  return true;
+}
+function xForFreq(f, w){ return Math.log(f / ANA_MIN) / Math.log(ANA_MAX / ANA_MIN) * w; }
+function anaActiveNotes(){
+  var seen = {}, list = [];
+  for (var k in voices){ if (!seen[voices[k].n]){ seen[voices[k].n] = 1; list.push(voices[k].n); } }
+  list.sort(function(a,b){ return a-b; });
+  return list;
+}
+
+function drawSpectrum(fd, notes){
+  if (!fitCanvas(cvSpec)) return;
+  var ctx = cvSpec.getContext("2d");
+  var w = cvSpec.clientWidth, h = cvSpec.clientHeight;
+  ctx.setTransform(cvSpec.width / w, 0, 0, cvSpec.height / h, 0, 0);
+  var dark = anaDark(), padB = 16, plotH = h - padB;
+  ctx.fillStyle = dark ? "#0b0e14" : "#f2f4f7";
+  ctx.fillRect(0, 0, w, h);
+  /* rejilla logaritmica 20 Hz - 20 kHz */
+  ctx.font = "600 9.5px 'JetBrains Mono', monospace";
+  ctx.textAlign = "center";
+  ANA_MARKS.forEach(function(f, i){
+    var x = xForFreq(f, w);
+    ctx.strokeStyle = dark ? "rgba(255,255,255,.10)" : "rgba(20,24,31,.10)";
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, plotH); ctx.stroke();
+    ctx.fillStyle = dark ? "#8b95a5" : "#5b6472";
+    ctx.fillText(ANA_LABELS[i], Math.max(10, Math.min(w - 12, x)), h - 4);
+  });
+  /* curva del espectro medido */
+  if (fd && analyser && AC){
+    var sr = AC.sampleRate, fft = analyser.fftSize, pts = [], x, f, bin, v, y;
+    for (x = 0; x <= w; x += 2){
+      f = ANA_MIN * Math.pow(ANA_MAX / ANA_MIN, x / w);
+      bin = Math.round(f * fft / sr);
+      if (bin < 0) bin = 0; if (bin >= fd.length) bin = fd.length - 1;
+      v = fd[bin] / 255;
+      y = plotH - v * v * plotH;
+      pts.push([x, y]);
+    }
+    ctx.beginPath();
+    ctx.moveTo(0, plotH);
+    pts.forEach(function(p){ ctx.lineTo(p[0], p[1]); });
+    ctx.lineTo(w, plotH); ctx.closePath();
+    ctx.fillStyle = dark ? "rgba(110,168,255,.32)" : "rgba(58,110,180,.25)";
+    ctx.fill();
+    ctx.beginPath();
+    pts.forEach(function(p, i){ if (i === 0) ctx.moveTo(p[0], p[1]); else ctx.lineTo(p[0], p[1]); });
+    ctx.strokeStyle = dark ? "#6ea8ff" : "#3a6eb4";
+    ctx.lineWidth = 1.3; ctx.stroke();
+  }
+  /* fundamentales de las teclas oprimidas, con su HEX de la matriz */
+  (notes || []).forEach(function(n){
+    var fn = freqOf(n);
+    if (fn < ANA_MIN || fn > ANA_MAX) return;
+    var x = xForFreq(fn, w);
+    ctx.strokeStyle = HEX[n]; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(x, 13); ctx.lineTo(x, plotH); ctx.stroke();
+    ctx.font = "700 9px 'JetBrains Mono', monospace"; ctx.textAlign = "center";
+    ctx.lineWidth = 3; ctx.strokeStyle = dark ? "rgba(0,0,0,.75)" : "rgba(255,255,255,.8)";
+    var nm = noteData(n).en;
+    ctx.strokeText(nm, x, 10);
+    ctx.fillStyle = HEX[n];
+    ctx.fillText(nm, x, 10);
+  });
+}
+function drawWave(td){
+  if (!fitCanvas(cvWave)) return;
+  var ctx = cvWave.getContext("2d");
+  var w = cvWave.clientWidth, h = cvWave.clientHeight;
+  ctx.setTransform(cvWave.width / w, 0, 0, cvWave.height / h, 0, 0);
+  var dark = anaDark();
+  ctx.fillStyle = dark ? "#0b0e14" : "#f2f4f7";
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = dark ? "rgba(255,255,255,.16)" : "rgba(20,24,31,.16)";
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke();
+  if (!td) return;
+  ctx.strokeStyle = dark ? "#7ee2a0" : "#1d9e57";
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  var step = Math.max(1, Math.floor(td.length / w));
+  for (var x = 0; x < w; x++){
+    var v = td[Math.min(td.length - 1, x * step)];
+    var y = h / 2 + v * (h / 2 - 2);
+    if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+}
+function drawAnaIdle(){
+  drawSpectrum(null, []);
+  drawWave(null);
+  if (!cvSpec.clientWidth) return;
+  var ctx = cvSpec.getContext("2d");
+  var w = cvSpec.clientWidth, h = cvSpec.clientHeight;
+  ctx.setTransform(cvSpec.width / w, 0, 0, cvSpec.height / h, 0, 0);
+  ctx.fillStyle = anaDark() ? "#9aa5b5" : "#5b6472";
+  ctx.font = "700 13px Manrope, sans-serif"; ctx.textAlign = "center";
+  ctx.fillText(anaOn ? "En espera — toca una tecla" : "Analizador apagado", w / 2, (h - 16) / 2 + 4);
+}
+
+function analyseFrame(fd, td){
+  var sr = AC.sampleRate, fft = analyser.fftSize;
+  var maxV = 0, maxI = -1, i, f;
+  for (i = 1; i < fd.length; i++){
+    f = i * sr / fft;
+    if (f < 15) continue;
+    if (f > 21000) break;
+    if (fd[i] > maxV){ maxV = fd[i]; maxI = i; }
+  }
+  var peak = 0;
+  for (i = 0; i < td.length; i++){ var a = Math.abs(td[i]); if (a > peak) peak = a; }
+  var db = peak > 0.0001 ? 20 * Math.log10(peak) : -Infinity;
+  if (maxI < 0 || maxV < 10) return { silent: true, db: db };
+  /* interpolacion parabolica sobre el bin pico para afinar la lectura */
+  var va = fd[maxI - 1] || 0, vb = fd[maxI], vc = fd[maxI + 1] || 0;
+  var denom = va - 2 * vb + vc;
+  var shift = denom !== 0 ? 0.5 * (va - vc) / denom : 0;
+  var f0 = (maxI + shift) * sr / fft;
+  /* nota mas cercana segun la afinacion activa */
+  var best = null;
+  for (var n = 0; n <= 120; n++){
+    var c = 1200 * Math.log2(f0 / freqOf(n));
+    if (!best || Math.abs(c) < Math.abs(best.cents)) best = { n: n, cents: c };
+  }
+  return { silent: false, freq: f0, db: db, note: best };
+}
+function updateAnaReadout(res){
+  if (!res || res.silent){
+    aFreq.textContent = "\u2014"; aNote.textContent = "\u2014"; aCents.textContent = "\u2014";
+    aDb.textContent = (res && isFinite(res.db)) ? res.db.toFixed(1) + " dB" : "\u2014";
+    aStatus.textContent = "En espera — sin se\u00F1al. Toca una tecla para medir.";
+    anaPeakSync(res);
+    return;
+  }
+  var d = noteData(res.note.n);
+  aFreq.textContent = fmtHz(res.freq) + " Hz";
+  aNote.textContent = d.en + " \u00B7 " + d.qLabel;
+  var c = Math.round(res.note.cents);
+  aCents.textContent = (c > 0 ? "+" : c < 0 ? MINUS : "") + Math.abs(c) + " cents";
+  aDb.textContent = isFinite(res.db) ? res.db.toFixed(1) + " dB" : "\u2014";
+  aStatus.textContent = "Midiendo en vivo — las l\u00EDneas de color son las fundamentales de las teclas oprimidas, con su HEX de la matriz.";
+  anaPeakSync(res);
+}
+function anaLoop(){
+  anaRaf = null;
+  if (!anaOn || anaFrozen || !analyser || !AC) return;
+  if (document.hidden || !anaVisible) return; /* se reanuda al volver a verse */
+  if (!freqData || freqData.length !== analyser.fftSize / 2){
+    freqData = new Uint8Array(analyser.fftSize / 2);
+    timeData = new Float32Array(analyser.fftSize);
+    byteTime = new Uint8Array(analyser.fftSize);
+  }
+  analyser.getByteFrequencyData(freqData);
+  if (analyser.getFloatTimeDomainData) analyser.getFloatTimeDomainData(timeData);
+  else {
+    analyser.getByteTimeDomainData(byteTime);
+    for (var i = 0; i < byteTime.length; i++) timeData[i] = (byteTime[i] - 128) / 128;
+  }
+  cacheFreq = freqData; cacheTime = timeData; cacheNotes = anaActiveNotes();
+  drawSpectrum(freqData, cacheNotes);
+  drawWave(timeData);
+  updateAnaReadout(analyseFrame(freqData, timeData));
+  anaRaf = requestAnimationFrame(anaLoop);
+}
+function anaStart(){
+  if (anaRaf !== null) return;
+  if (!anaOn || anaFrozen || !analyser){ drawAnaIdle(); return; }
+  anaRaf = requestAnimationFrame(anaLoop);
+}
+function anaStop(){
+  if (anaRaf !== null){ cancelAnimationFrame(anaRaf); anaRaf = null; }
+}
+anaOnBtn.addEventListener("click", function(){
+  anaOn = !anaOn;
+  anaOnBtn.classList.toggle("on", anaOn);
+  anaOnBtn.setAttribute("aria-pressed", anaOn ? "true" : "false");
+  anaOnBtn.textContent = anaOn ? "Encendido" : "Apagado";
+  if (anaOn){
+    aStatus.textContent = analyser ? "Midiendo en vivo\u2026" : "En espera — toca una tecla para empezar a medir.";
+    anaStart();
+  } else {
+    anaStop();
+    aFreq.textContent = "\u2014"; aNote.textContent = "\u2014"; aCents.textContent = "\u2014"; aDb.textContent = "\u2014";
+    anaPeakSync(null);
+    aStatus.textContent = "Analizador apagado — el sonido del piano no se afecta.";
+    drawAnaIdle();
+  }
+});
+anaFrzBtn.addEventListener("click", function(){
+  if (!anaOn) return;
+  anaFrozen = !anaFrozen;
+  anaFrzBtn.classList.toggle("on", anaFrozen);
+  anaFrzBtn.setAttribute("aria-pressed", anaFrozen ? "true" : "false");
+  anaFrzBtn.textContent = anaFrozen ? "Reanudar" : "Congelar";
+  if (anaFrozen){
+    anaStop(); /* queda el ultimo cuadro pintado; el sonido sigue */
+    aStatus.textContent = "Congelado — la medici\u00F3n est\u00E1 en pausa; el sonido sigue sonando.";
+  } else {
+    aStatus.textContent = "Midiendo en vivo\u2026";
+    anaStart();
+  }
+});
+if ("IntersectionObserver" in window){
+  new IntersectionObserver(function(en){
+    anaVisible = en[0].isIntersecting;
+    if (anaVisible) anaStart(); else anaStop();
+  }, { threshold: 0.04 }).observe(anaPanel);
+}
+document.addEventListener("visibilitychange", function(){ if (!document.hidden) anaStart(); });
+window.addEventListener("resize", function(){
+  if (anaFrozen && cacheFreq){ drawSpectrum(cacheFreq, cacheNotes); drawWave(cacheTime); }
+  else if (!anaOn || !analyser) drawAnaIdle();
+});
+drawAnaIdle();
+
+/* ============ CIMATICA DEL AGUA ============ */
+/* Simulacion visual (sin microfono, sin tocar el audio): toma las voces
+   activas — frecuencia segun la afinacion activa, amplitud y color HEX —
+   las mapea con escala logaritmica a un numero de onda espacial
+   (anillos/lobulos), suma los campos de todas las notas y pinta el
+   resultado en un cuenco circular. La fase avanza a velocidad reducida
+   y legible, nunca a los Hz reales. El campo se calcula en baja
+   resolucion interna (LOW x LOW) y se escala al canvas visible. */
+var CYM_LOW = 108;
+var cymMode = "off"; /* off | waves | nodal | drops */
+var cymIntensity = 0.7;
+var cymPanel = document.getElementById("cymatics");
+var cvCym = document.getElementById("cvCym");
+var cymStatus = document.getElementById("cym-status");
+var cymModeEl = document.getElementById("cym-mode");
+var cymParamEl = document.getElementById("cym-param");
+var cymIntREl = document.getElementById("cym-int-r");
+var cymNotesEl = document.getElementById("cym-notes");
+var cymOff = document.createElement("canvas");
+cymOff.width = CYM_LOW; cymOff.height = CYM_LOW;
+var cymOffCtx = cymOff.getContext("2d");
+var cymImg = cymOffCtx.createImageData(CYM_LOW, CYM_LOW);
+/* geometria precalculada del cuenco en baja resolucion: r y theta por pixel */
+var cymR = new Float32Array(CYM_LOW * CYM_LOW);
+var cymT = new Float32Array(CYM_LOW * CYM_LOW);
+(function(){
+  for (var y = 0; y < CYM_LOW; y++) for (var x = 0; x < CYM_LOW; x++){
+    var nx = (x / (CYM_LOW - 1)) * 2 - 1, ny = (y / (CYM_LOW - 1)) * 2 - 1;
+    var i = y * CYM_LOW + x;
+    cymR[i] = Math.sqrt(nx * nx + ny * ny);
+    cymT[i] = Math.atan2(ny, nx);
+  }
+})();
+/* fuentes cimaticas: una por nota, con conteo de voces que la sostienen */
+var cymByVoice = {}; /* voiceId -> n */
+var cymSrc = {};     /* n -> {count, amp, phase} */
+var cymGhosts = [];  /* {n, amp, phase} en decaimiento tras soltar */
+function hexRgb(hex){
+  return [parseInt(hex.slice(1,3),16), parseInt(hex.slice(3,5),16), parseInt(hex.slice(5,7),16)];
+}
+function cymNoteOn(id, n){
+  cymByVoice[id] = n;
+  if (cymSrc[n]) cymSrc[n].count++;
+  else {
+    /* si la nota aun estaba decayendo, retoma su amplitud */
+    var amp = 0;
+    for (var i = cymGhosts.length - 1; i >= 0; i--)
+      if (cymGhosts[i].n === n){ amp = cymGhosts[i].amp; cymGhosts.splice(i,1); break; }
+    cymSrc[n] = { count:1, amp:amp, phase:Math.random() * 6.283 };
+  }
+  cymKick();
+}
+function cymNoteOff(id){
+  var n = cymByVoice[id];
+  if (n === undefined) return;
+  delete cymByVoice[id];
+  var s = cymSrc[n]; if (!s) return;
+  s.count--;
+  if (s.count <= 0){ cymGhosts.push({ n:n, amp:s.amp, phase:s.phase }); delete cymSrc[n]; }
+  cymKick();
+}
+/* Mapeo logaritmico frecuencia -> patron: la matriz cubre 10 octavas
+   (20 Hz - 20,480 Hz en su afinacion); anillos 2..16 y lobulos 0..12. */
+function cymMap(freq){
+  var t = Math.log2(Math.max(20, freq) / 20) / 10;
+  t = Math.max(0, Math.min(1, t));
+  return { rings: 2 + t * 14, lobes: Math.round(t * 12), t: t };
+}
+function cymSources(){
+  var list = [], k;
+  for (k in cymSrc) list.push({ n:+k, amp:cymSrc[k].amp, phase:cymSrc[k].phase, ghost:false });
+  cymGhosts.forEach(function(g){ list.push({ n:g.n, amp:g.amp, phase:g.phase, ghost:true }); });
+  list.forEach(function(s){
+    s.freq = freqOf(s.n);
+    var m = cymMap(s.freq);
+    s.rings = m.rings; s.lobes = m.lobes;
+    s.rgb = hexRgb(HEX[s.n]);
+  });
+  return list;
+}
+/* Campo sumado en un punto (r, theta): radial + lobular, con decaimiento
+   suave hacia el borde del cuenco. Lo comparten los tres modos. */
+function cymField(sources, r, th){
+  var v = 0;
+  for (var i = 0; i < sources.length; i++){
+    var s = sources[i];
+    var rad = Math.cos(s.rings * 6.2832 * r - s.phase);
+    var ang = s.lobes > 0 ? Math.cos(s.lobes * th + s.phase * 0.7) : 1;
+    v += s.amp * (rad * 0.72 + rad * ang * 0.28);
+  }
+  return v * (1 - r * r * 0.35);
+}
+var cymDrops = [];
+(function(){
+  for (var i = 0; i < 110; i++){
+    var a = Math.random() * 6.2832, rr = Math.sqrt(Math.random()) * 0.92;
+    cymDrops.push({ x:Math.cos(a) * rr, y:Math.sin(a) * rr, seed:Math.random() * 6.2832, sp:0.4 + Math.random() * 0.8 });
+  }
+})();
+var cymRaf = null, cymVisible = true, cymLast = 0, cymReadTick = 0;
+function cymDark(){ return anaDark(); }
+function fitCym(){
+  var dpr = Math.min(2, window.devicePixelRatio || 1);
+  var w = cvCym.clientWidth, h = cvCym.clientHeight;
+  if (!w || !h) return false;
+  var W = Math.round(w * dpr), H = Math.round(h * dpr);
+  if (cvCym.width !== W || cvCym.height !== H){ cvCym.width = W; cvCym.height = H; }
+  return true;
+}
+function drawCymOff(){
+  if (!fitCym()) return;
+  var ctx = cvCym.getContext("2d");
+  var w = cvCym.clientWidth, h = cvCym.clientHeight;
+  ctx.setTransform(cvCym.width / w, 0, 0, cvCym.height / h, 0, 0);
+  var cx = w / 2, cy = h / 2, R = Math.min(w, h) / 2 - 3;
+  var g = ctx.createRadialGradient(cx, cy, R * 0.1, cx, cy, R);
+  g.addColorStop(0, "#16404f"); g.addColorStop(0.75, "#0e2c3a"); g.addColorStop(1, "#081c26");
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, 6.2832); ctx.fillStyle = g; ctx.fill();
+  ctx.lineWidth = 3; ctx.strokeStyle = cymDark() ? "#3d4b5c" : "#9aa7b4"; ctx.stroke();
+  ctx.fillStyle = "rgba(230,242,248,.85)";
+  ctx.font = "700 13px Manrope, sans-serif"; ctx.textAlign = "center";
+  ctx.fillText("Cimática apagada", cx, cy + 4);
+}
+function paintCymField(sources, mode){
+  var data = cymImg.data, i, px, v, a;
+  /* color mezclado de las notas activas, pesado por amplitud */
+  var mr = 0, mg = 0, mb = 0, tot = 0;
+  sources.forEach(function(s){ mr += s.rgb[0]*s.amp; mg += s.rgb[1]*s.amp; mb += s.rgb[2]*s.amp; tot += s.amp; });
+  if (tot > 0.001){ mr/=tot; mg/=tot; mb/=tot; } else { mr=140; mg=200; mb=220; }
+  var inten = 0.25 + cymIntensity * 1.15;
+  for (i = 0; i < CYM_LOW * CYM_LOW; i++){
+    px = i * 4;
+    var r = cymR[i];
+    if (r > 1){ data[px+3] = 0; continue; }
+    v = cymField(sources, r, cymT[i]) * inten;
+    if (mode === "nodal"){
+      a = Math.abs(v);
+      var line = Math.max(0, 1 - a * 3.2); /* lineas nodales: campo ~ 0 */
+      var glow = line * line;
+      data[px]   = 14 + glow * 225 + Math.max(0, v) * mr * 0.25;
+      data[px+1] = 34 + glow * 215 + Math.max(0, v) * mg * 0.25;
+      data[px+2] = 46 + glow * 195 + Math.max(0, v) * mb * 0.25;
+    } else {
+      var sgn = v >= 0 ? 1 : -1, av = Math.min(1, Math.abs(v));
+      var crest = Math.pow(av, 3) * 0.55;
+      data[px]   = 13 + av * 42 + (sgn > 0 ? crest * mr : 0) + Math.max(0, v) * 26;
+      data[px+1] = 44 + av * 88 + (sgn > 0 ? crest * mg : 0) + Math.max(0, v) * 40;
+      data[px+2] = 58 + av * 104 + (sgn > 0 ? crest * mb : 0) + Math.max(0, v) * 34;
+    }
+    /* viñeta del cuenco */
+    var edge = 1 - Math.pow(Math.max(0, r - 0.86) / 0.14, 2) * 0.45;
+    data[px] *= edge; data[px+1] *= edge; data[px+2] *= edge;
+    data[px+3] = 255;
+  }
+  cymOffCtx.putImageData(cymImg, 0, 0);
+}
+function drawCymDrops(ctx, w, h, sources, dt){
+  var cx = w / 2, cy = h / 2, R = Math.min(w, h) / 2 - 3;
+  var g = ctx.createRadialGradient(cx, cy, R * 0.1, cx, cy, R);
+  g.addColorStop(0, "#17485c"); g.addColorStop(0.75, "#0f3040"); g.addColorStop(1, "#081c26");
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, 6.2832); ctx.fillStyle = g; ctx.fill();
+  ctx.save();
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, 6.2832); ctx.clip();
+  var inten = 0.25 + cymIntensity * 1.15;
+  cymDrops.forEach(function(p){
+    var r = Math.sqrt(p.x * p.x + p.y * p.y), th = Math.atan2(p.y, p.x);
+    var v = sources.length ? cymField(sources, r, th) * inten : 0;
+    var av = Math.min(1, Math.abs(v));
+    /* deriva lenta + empuje radial segun el campo: las gotas buscan los nodos */
+    var drift = 0.018 * p.sp * dt * 60;
+    var push = (Math.abs(v) > 0.02 ? (v > 0 ? 1 : -1) : 0) * av * 0.0016 * dt * 60;
+    var na = th + drift * 0.02, nr = r + push + Math.sin(p.seed + performance.now() * 0.0004 * p.sp) * 0.0006 * dt * 60;
+    if (nr < 0.04) nr = 0.04; if (nr > 0.93) nr = 0.93;
+    p.x = Math.cos(na) * nr; p.y = Math.sin(na) * nr;
+    /* color: mezcla de las notas activas pesada por amplitud */
+    var cr = 170, cg = 215, cb = 230;
+    if (sources.length){
+      var tr = 0, tg = 0, tb = 0, tt = 0;
+      sources.forEach(function(s){ tr += s.rgb[0]*s.amp; tg += s.rgb[1]*s.amp; tb += s.rgb[2]*s.amp; tt += s.amp; });
+      if (tt > 0.001){ cr = tr/tt; cg = tg/tt; cb = tb/tt; }
+    }
+    var rad = (1.4 + av * 4.2) * (0.7 + cymIntensity * 0.6);
+    var X = cx + p.x * R, Y = cy + p.y * R;
+    ctx.beginPath(); ctx.arc(X, Y, rad, 0, 6.2832);
+    ctx.fillStyle = "rgba(" + Math.round(cr) + "," + Math.round(cg) + "," + Math.round(cb) + "," + (0.25 + av * 0.7) + ")";
+    ctx.shadowColor = "rgba(" + Math.round(cr) + "," + Math.round(cg) + "," + Math.round(cb) + ",.9)";
+    ctx.shadowBlur = av * 12;
+    ctx.fill(); ctx.shadowBlur = 0;
+  });
+  ctx.restore();
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, 6.2832);
+  ctx.lineWidth = 3; ctx.strokeStyle = cymDark() ? "#3d4b5c" : "#9aa7b4"; ctx.stroke();
+}
+function drawCymFrame(sources){
+  if (!fitCym()) return;
+  var ctx = cvCym.getContext("2d");
+  var w = cvCym.clientWidth, h = cvCym.clientHeight;
+  ctx.setTransform(cvCym.width / w, 0, 0, cvCym.height / h, 0, 0);
+  if (cymMode === "drops"){ drawCymDrops(ctx, w, h, sources, 1/60); return; }
+  paintCymField(sources, cymMode);
+  var cx = w / 2, cy = h / 2, R = Math.min(w, h) / 2 - 3;
+  ctx.save();
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, 6.2832); ctx.clip();
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(cymOff, cx - R, cy - R, R * 2, R * 2);
+  ctx.restore();
+  /* brillo superficial */
+  var g = ctx.createRadialGradient(cx - R * 0.35, cy - R * 0.4, R * 0.05, cx, cy, R);
+  g.addColorStop(0, "rgba(255,255,255,.14)"); g.addColorStop(0.5, "rgba(255,255,255,0)");
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, 6.2832); ctx.fillStyle = g; ctx.fill();
+  ctx.lineWidth = 3; ctx.strokeStyle = cymDark() ? "#3d4b5c" : "#9aa7b4"; ctx.stroke();
+}
+var CYM_MODE_LABEL = { off:"Apagada", waves:"Agua \u00B7 Ondas", nodal:"Agua \u00B7 Patr\u00F3n nodal", drops:"Agua \u00B7 Gotas" };
+function updateCymReadout(sources){
+  cymModeEl.textContent = CYM_MODE_LABEL[cymMode];
+  cymIntREl.textContent = Math.round(cymIntensity * 100) + "%";
+  if (cymMode === "off"){
+    cymParamEl.textContent = "\u2014";
+    cymStatus.textContent = "Apagada — elige un modo para ver cómo el sonido dibujaría patrones sobre el agua. No cambia el sonido del piano.";
+    cymNotesEl.innerHTML = '<span class="lbl">Notas en el agua:</span><span class="pchip">toca una tecla\u2026</span>';
+    return;
+  }
+  var live = sources.filter(function(s){ return !s.ghost && s.amp > 0.02; });
+  if (!live.length){
+    cymParamEl.textContent = "sin notas";
+    cymStatus.textContent = "Modo " + CYM_MODE_LABEL[cymMode] + " activo — toca una tecla y mira el cuenco: el patrón nace de su frecuencia.";
+    cymNotesEl.innerHTML = '<span class="lbl">Notas en el agua:</span><span class="pchip">toca una tecla\u2026</span>';
+    return;
+  }
+  var parts = live.map(function(s){
+    return Math.round(s.rings) + " anillos \u00B7 " + s.lobes + " l\u00F3bulos";
+  });
+  cymParamEl.textContent = parts.join("  +  ");
+  cymStatus.textContent = cymMode === "waves"
+    ? "Ondas concéntricas e interferencia: cada nota suma su campo al agua y las crestas se tiñen con su color HEX."
+    : cymMode === "nodal"
+    ? "Patrón nodal: las líneas claras son los nodos, donde el campo sumado se cancela — geometría tipo Chladni."
+    : "Gotas: cada partícula se desplaza y brilla según la amplitud y los nodos del campo sumado.";
+  var html = '<span class="lbl">Notas en el agua:</span>';
+  live.forEach(function(s){
+    var d = noteData(s.n);
+    html += '<span class="pchip"><i style="background:' + d.hex + '"></i>' + d.en + " \u00B7 " + fmtHz(s.freq) + " Hz \u00B7 " + Math.round(s.rings) + " anillos</span>";
+  });
+  cymNotesEl.innerHTML = html;
+}
+function cymLoop(ts){
+  cymRaf = null;
+  if (cymMode === "off") return;
+  if (document.hidden || !cymVisible) return; /* se reanuda al volver a verse */
+  var dt = cymLast ? Math.min(0.05, (ts - cymLast) / 1000) : 0.016;
+  cymLast = ts;
+  /* envolventes: ataque rapido al oprimir, decaimiento suave al soltar */
+  var anyAmp = false, k;
+  for (k in cymSrc){
+    var s = cymSrc[k];
+    s.amp += (1 - s.amp) * Math.min(1, dt * 10);
+    s.phase += dt * (0.7 + cymMap(freqOf(+k)).t * 2.2); /* fase reducida y legible */
+    if (s.amp > 0.01) anyAmp = true;
+  }
+  for (var i = cymGhosts.length - 1; i >= 0; i--){
+    var gh = cymGhosts[i];
+    gh.amp *= Math.pow(0.22, dt); /* ~ decae a 22% por segundo */
+    gh.phase += dt * 0.9;
+    if (gh.amp < 0.012) cymGhosts.splice(i, 1); else anyAmp = true;
+  }
+  var sources = cymSources();
+  drawCymFrame(sources);
+  cymReadTick++;
+  if (cymReadTick % 6 === 0) updateCymReadout(sources);
+  /* sigue solo si hay notas, decaimiento o el modo Gotas (deriva ambiente) */
+  if (anyAmp || cymMode === "drops") cymRaf = requestAnimationFrame(cymLoop);
+  else { drawCymFrame([]); updateCymReadout([]); }
+}
+function cymKick(){
+  if (cymMode === "off" || cymRaf !== null) return;
+  if (document.hidden || !cymVisible) return;
+  cymLast = 0;
+  cymRaf = requestAnimationFrame(cymLoop);
+}
+function cymStop(){
+  if (cymRaf !== null){ cancelAnimationFrame(cymRaf); cymRaf = null; }
+}
+var cymBtns = cymPanel.querySelectorAll("[data-cym]");
+cymBtns.forEach(function(b){
+  b.addEventListener("click", function(){ setCymMode(b.getAttribute("data-cym")); });
+});
+function setCymMode(m){
+  if (!CYM_MODE_LABEL[m]) return;
+  cymMode = m;
+  cymBtns.forEach(function(b){
+    var on = b.getAttribute("data-cym") === m;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+  if (m === "off"){
+    cymStop();
+    drawCymOff();
+    updateCymReadout([]);
+  } else {
+    updateCymReadout(cymSources());
+    drawCymFrame(cymSources());
+    cymKick();
+  }
+  refreshSelChips();
+}
+var cymIntEl = document.getElementById("cymInt");
+cymIntEl.addEventListener("input", function(){
+  cymIntensity = this.value / 100;
+  document.getElementById("cymIntV").textContent = this.value + "%";
+  cymIntREl.textContent = this.value + "%";
+  if (cymMode !== "off"){ drawCymFrame(cymSources()); cymKick(); }
+});
+if ("IntersectionObserver" in window){
+  new IntersectionObserver(function(en){
+    cymVisible = en[0].isIntersecting;
+    if (cymVisible) cymKick(); else cymStop();
+  }, { threshold: 0.04 }).observe(cymPanel);
+}
+document.addEventListener("visibilitychange", function(){ if (!document.hidden) cymKick(); });
+window.addEventListener("resize", function(){
+  if (cymMode === "off") drawCymOff(); else drawCymFrame(cymSources());
+});
+drawCymOff();
+updateCymReadout([]);
+
+/* ============ BARRA «SELECCION ACTUAL» DEL ANALIZADOR ============ */
+/* Refleja al instante las selecciones globales: Vista, Afinacion,
+   Cimatica, Tempo, estado de la secuencia y la nota/acorde sonando.
+   Se llama desde applyView, setTuning (via refreshPlaying), setCymMode,
+   refreshPlaying (cada nota on/off) y desde el motor de secuencia. */
+function refreshSelChips(){
+  var cv = document.getElementById("chipView"); if (!cv) return;
+  var eff = (typeof effectiveView === "function") ? effectiveView() : "desktop";
+  cv.innerHTML = "<b>Vista</b>" + (eff === "mobile" ? "M\u00F3vil" : "Escritorio") + (viewPref === "auto" ? " \u00B7 Auto" : "");
+  var ct = document.getElementById("chipTune");
+  if (ct) ct.innerHTML = "<b>Afinaci\u00F3n</b>" + (TUNINGS[tuning] ? TUNINGS[tuning].label : "\u2014");
+  var cc = document.getElementById("chipCym");
+  if (cc){
+    var cymTxt = (typeof CYM_MODE_LABEL !== "undefined" && CYM_MODE_LABEL && typeof cymMode !== "undefined")
+      ? (CYM_MODE_LABEL[cymMode] || "Apagada") : "Apagada";
+    cc.innerHTML = "<b>Cim\u00E1tica</b>" + cymTxt;
+  }
+  var cb = document.getElementById("chipBpm");
+  if (cb) cb.innerHTML = "<b>Tempo</b>" + ((typeof bpm !== "undefined" && bpm) ? bpm : 100) + " BPM";
+  var cs = document.getElementById("chipSeq");
+  var st = (typeof seqStateStr !== "undefined" && seqStateStr) ? seqStateStr : "Detenida";
+  if (cs){ cs.innerHTML = "<b>Secuencia</b>" + st; cs.classList.toggle("hot", st === "Grabando"); }
+  var cn = document.getElementById("chipNote");
+  if (cn){
+    var seen = {}, list = [];
+    for (var k in voices){ if (!seen[voices[k].n]){ seen[voices[k].n] = 1; list.push(voices[k].n); } }
+    list.sort(function(a,b){ return a-b; });
+    var nTxt;
+    if (!list.length) nTxt = "\u2014";
+    else if (list.length === 1){ var d0 = noteData(list[0]); nTxt = d0.en + " \u00B7 " + d0.qLabel; }
+    else nTxt = "Acorde: " + list.map(function(n){ return noteData(n).en; }).join(" \u00B7 ") + " (" + list.length + " notas)";
+    cn.innerHTML = "<b>Sonando</b>" + nTxt;
+  }
+}
+/* Lectura grande del modo Pico: la alimenta updateAnaReadout. */
+function anaPeakSync(res){
+  var f = document.getElementById("apbFreq"); if (!f) return;
+  var nt = document.getElementById("apbNote"), ce = document.getElementById("apbCents"), db = document.getElementById("apbDb");
+  if (!res || res.silent){
+    f.textContent = "\u2014";
+    nt.textContent = "Sin se\u00F1al — toca una tecla";
+    ce.textContent = "\u2014";
+    db.textContent = (res && isFinite(res.db)) ? res.db.toFixed(1) + " dB" : "\u2014";
+    return;
+  }
+  var d = noteData(res.note.n);
+  f.textContent = fmtHz(res.freq) + " Hz";
+  nt.textContent = d.en + " \u00B7 " + d.qLabel + " \u00B7 " + d.hex;
+  var c = Math.round(res.note.cents);
+  ce.textContent = (c > 0 ? "+" : c < 0 ? MINUS : "") + Math.abs(c) + " cents";
+  db.textContent = isFinite(res.db) ? res.db.toFixed(1) + " dB" : "\u2014";
+}
+/* Selector Mostrar: Ambos / Espectro / Onda / Pico (persistente) */
+var ANA_MODE_KEY = "piano-interactivo-ana-modo";
+var anaMode = "both";
+try{
+  var savedAnaMode = localStorage.getItem(ANA_MODE_KEY);
+  if (savedAnaMode === "both" || savedAnaMode === "spec" || savedAnaMode === "wave" || savedAnaMode === "peak") anaMode = savedAnaMode;
+}catch(e){}
+var anaModeBtns = document.querySelectorAll("[data-anamode]");
+function setAnaMode(m, skipSave){
+  if (m !== "both" && m !== "spec" && m !== "wave" && m !== "peak") return;
+  anaMode = m;
+  anaPanel.classList.remove("mode-spec", "mode-wave", "mode-peak");
+  if (m !== "both") anaPanel.classList.add("mode-" + m);
+  anaModeBtns.forEach(function(b){
+    var on = b.getAttribute("data-anamode") === m;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+  if (!skipSave){ try{ localStorage.setItem(ANA_MODE_KEY, m); }catch(e){} }
+  if (anaFrozen && cacheFreq){ drawSpectrum(cacheFreq, cacheNotes); drawWave(cacheTime); }
+  else if (!anaOn || !analyser) drawAnaIdle();
+  else anaStart();
+}
+anaModeBtns.forEach(function(b){
+  b.addEventListener("click", function(){ setAnaMode(b.getAttribute("data-anamode")); });
+});
+setAnaMode(anaMode, true);
+
+/* ============ ACORDES Y SECUENCIA ============ */
+/* Eventos: {kind:"note"|"chord", notes:[n...], start, dur, name?}
+   start/dur van en pulsos; los segundos salen del BPM activo.
+   La reproduccion usa startVoice/stopVoice: misma sintesis y afinacion,
+   teclas iluminadas, analizador y cimatica alimentados. Las voces de
+   escucha ("prev…") y de reproduccion ("seq…") nunca se graban. */
+var SEQ_KEY = "piano-interactivo-acordes-seq-v1";
+var CHORDS = {
+  maj:{ label:"Mayor", iv:[0,4,7] }, min:{ label:"Menor", iv:[0,3,7] },
+  dim:{ label:"Disminuido", iv:[0,3,6] }, aug:{ label:"Aumentado", iv:[0,4,8] },
+  sus2:{ label:"Sus2", iv:[0,2,7] }, sus4:{ label:"Sus4", iv:[0,5,7] },
+  dom7:{ label:"7", iv:[0,4,7,10] }, maj7:{ label:"Maj7", iv:[0,4,7,11] },
+  m7:{ label:"m7", iv:[0,3,7,10] }, m7b5:{ label:"m7\u266D5", iv:[0,3,6,10] },
+  add9:{ label:"Add9", iv:[0,4,7,14] }
+};
+var INV_LABEL = ["Fundamental", "1\u00AA inv.", "2\u00AA inv.", "3\u00AA inv."];
+var QUANT_GRID = { off:0, "4":1, "8":0.5, "16":0.25 };
+var bpm = 100, rootPc = 0, rootOct = 4, chordType = "maj", chordInv = 0, chordDur = 2;
+var quant = "off", metroSndOn = false, countInOn = false, loopOn = false;
+var seq = [], seqStateStr = "Detenida";
+try{
+  var savedSeq = JSON.parse(localStorage.getItem(SEQ_KEY) || "null");
+  if (savedSeq){
+    if (typeof savedSeq.bpm === "number" && savedSeq.bpm >= 40 && savedSeq.bpm <= 240) bpm = Math.round(savedSeq.bpm);
+    if (typeof savedSeq.root === "number" && savedSeq.root >= 0 && savedSeq.root <= 11) rootPc = savedSeq.root;
+    if (typeof savedSeq.oct === "number" && savedSeq.oct >= 0 && savedSeq.oct <= 9) rootOct = savedSeq.oct;
+    if (CHORDS[savedSeq.type]) chordType = savedSeq.type;
+    if (typeof savedSeq.inv === "number" && savedSeq.inv >= 0 && savedSeq.inv <= 3) chordInv = savedSeq.inv;
+    if ([0.5,1,2,4].indexOf(savedSeq.dur) >= 0) chordDur = savedSeq.dur;
+    if (savedSeq.quant in QUANT_GRID) quant = savedSeq.quant;
+    metroSndOn = !!savedSeq.metroSnd; countInOn = !!savedSeq.countIn; loopOn = !!savedSeq.loop;
+    if (Array.isArray(savedSeq.seq)){
+      seq = savedSeq.seq.filter(function(ev){
+        return ev && Array.isArray(ev.notes) && ev.notes.length &&
+          ev.notes.every(function(n){ return typeof n === "number" && n >= 0 && n <= 120; }) &&
+          typeof ev.start === "number" && ev.start >= 0 &&
+          typeof ev.dur === "number" && ev.dur > 0;
+      }).map(function(ev){
+        return { kind: ev.kind === "chord" ? "chord" : "note", name: typeof ev.name === "string" ? ev.name : "",
+                 notes: ev.notes.slice(), start: ev.start, dur: ev.dur };
+      });
+    }
+  }
+}catch(e){}
+function seqSave(){
+  try{
+    localStorage.setItem(SEQ_KEY, JSON.stringify({
+      bpm:bpm, root:rootPc, oct:rootOct, type:chordType, inv:chordInv, dur:chordDur,
+      quant:quant, metroSnd:metroSndOn, countIn:countInOn, loop:loopOn, seq:seq
+    }));
+  }catch(e){}
+}
+function spb(){ return 60 / bpm; }
+function fmtB(x){ return String(Math.round(x * 100) / 100); }
+function seqEnd(){
+  var e = 0;
+  seq.forEach(function(ev){ e = Math.max(e, ev.start + ev.dur); });
+  return Math.round(e * 1000) / 1000;
+}
+
+var seqStatus = document.getElementById("seqStatus");
+var bpmRange = document.getElementById("bpmRange"), bpmNum = document.getElementById("bpmNum");
+var btnRec = document.getElementById("btnRec"), btnPlay = document.getElementById("btnPlay");
+var btnLoop = document.getElementById("btnLoop"), btnMetroSnd = document.getElementById("btnMetroSnd"),
+    btnCountIn = document.getElementById("btnCountIn");
+var metroDot = document.getElementById("metroDot"), metroLbl = document.getElementById("metroLbl");
+
+/* ---------- metronomo (visual siempre; sonido suave opcional) ---------- */
+var metroTimer = null, metroBeat = 0;
+function metroClick(accent){
+  if (!metroSndOn || !AC || !master) return;
+  try{
+    var t = AC.currentTime;
+    var o = AC.createOscillator(), g = AC.createGain();
+    o.type = "sine"; o.frequency.value = accent ? 1320 : 990;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(accent ? 0.15 : 0.10, t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
+    o.connect(g); g.connect(master);
+    o.start(t); o.stop(t + 0.09);
+  }catch(e){}
+}
+function flashMetro(accent){
+  metroDot.classList.add(accent ? "acc" : "on");
+  setTimeout(function(){ metroDot.classList.remove("on"); metroDot.classList.remove("acc"); }, 140);
+}
+function metroTick(){
+  metroBeat++;
+  var accent = (metroBeat % 4 === 1);
+  flashMetro(accent); metroClick(accent);
+  metroLbl.textContent = "Pulso " + metroBeat;
+}
+function metroStart(){
+  metroStop();
+  metroBeat = 0;
+  metroTick();
+  metroTimer = setInterval(metroTick, 60000 / bpm);
+}
+function metroRestart(){
+  if (!metroTimer) return;
+  clearInterval(metroTimer);
+  metroTimer = setInterval(metroTick, 60000 / bpm);
+}
+function metroStop(){
+  if (metroTimer){ clearInterval(metroTimer); metroTimer = null; }
+  metroDot.classList.remove("on"); metroDot.classList.remove("acc");
+  metroLbl.textContent = "Metr\u00F3nomo";
+}
+
+/* ---------- cuenta de entrada de 4 pulsos (opcional) ---------- */
+var ciTimers = [], ciActive = false;
+function cancelCountIn(){
+  ciTimers.forEach(function(t){ clearTimeout(t); });
+  ciTimers = []; ciActive = false;
+  btnRec.textContent = "\u25CF Grabar"; btnRec.classList.remove("rec-on"); btnRec.setAttribute("aria-pressed", "false");
+  btnPlay.textContent = "\u25B6 Reproducir"; btnPlay.classList.remove("play-on"); btnPlay.setAttribute("aria-pressed", "false");
+  seqStateStr = "Detenida"; refreshSelChips();
+}
+function runCountIn(done){
+  ciActive = true;
+  seqStateStr = "Cuenta de entrada"; refreshSelChips();
+  var i = 0;
+  function tick(){
+    if (i >= 4){ ciActive = false; done(); return; }
+    flashMetro(i === 0); metroClick(i === 0);
+    seqStatus.innerHTML = "Cuenta de entrada: <b>" + (4 - i) + "</b>\u2026";
+    metroLbl.textContent = "Cuenta: " + (i + 1) + " / 4";
+    i++;
+    ciTimers.push(setTimeout(tick, 60000 / bpm));
+  }
+  tick();
+}
+
+/* ---------- tempo ---------- */
+function setBPM(v){
+  v = Math.round(Math.max(40, Math.min(240, +v || 100)));
+  var changed = (v !== bpm);
+  bpm = v;
+  bpmRange.value = v; bpmNum.value = v;
+  document.getElementById("bpmInfo").textContent =
+    v + " BPM \u00B7 " + (60 / v).toFixed(2) + " s por pulso. Cambiar el tempo no borra la secuencia: solo cambia cu\u00E1nto dura cada pulso al grabar y reproducir.";
+  renderSeqTotals();
+  refreshSelChips();
+  seqSave();
+  if (metroTimer) metroRestart();
+  if (playing && changed){
+    stopPlayback();
+    beginPlay();
+    seqStatus.innerHTML = "Tempo cambiado a <b>" + v + " BPM</b> — la reproducci\u00F3n reinici\u00F3 con el nuevo tempo.";
+  }
+}
+bpmRange.addEventListener("input", function(){ setBPM(+this.value); });
+bpmNum.addEventListener("change", function(){ setBPM(+this.value); });
+document.getElementById("bpmMinus").addEventListener("click", function(){ setBPM(bpm - 1); });
+document.getElementById("bpmPlus").addEventListener("click", function(){ setBPM(bpm + 1); });
+var tapTimes = [];
+document.getElementById("bpmTap").addEventListener("click", function(){
+  var now = performance.now();
+  tapTimes = tapTimes.filter(function(t){ return now - t < 2500; });
+  tapTimes.push(now);
+  if (tapTimes.length > 5) tapTimes.shift();
+  if (tapTimes.length >= 2){
+    var sum = 0;
+    for (var i = 1; i < tapTimes.length; i++) sum += tapTimes[i] - tapTimes[i - 1];
+    setBPM(60000 / (sum / (tapTimes.length - 1)));
+    seqStatus.innerHTML = "Tap tempo: <b>" + bpm + " BPM</b>.";
+  } else {
+    seqStatus.textContent = "Tap tempo: sigue pulsando al ritmo que quieras marcar\u2026";
+  }
+});
+
+/* ---------- constructor de acordes ---------- */
+var rootSel = document.getElementById("chordRoot"), octSel = document.getElementById("chordOct"),
+    typeSel = document.getElementById("chordType"), invSel = document.getElementById("chordInv"),
+    durSel = document.getElementById("chordDur");
+PC.forEach(function(name, pc){
+  var o = document.createElement("option");
+  o.value = pc; o.textContent = name;
+  rootSel.appendChild(o);
+});
+for (var oi = 0; oi <= 9; oi++){
+  var oo = document.createElement("option");
+  oo.value = oi; oo.textContent = oi;
+  octSel.appendChild(oo);
+}
+function chordNotes(){
+  var base = rootOct * 12 + rootPc;
+  var notes = CHORDS[chordType].iv.map(function(s){ return base + s; });
+  var inv = Math.min(chordInv, notes.length - 1);
+  for (var i = 0; i < inv; i++) notes[i] += 12;
+  notes.sort(function(a,b){ return a - b; });
+  return notes;
+}
+function chordName(){
+  var len = CHORDS[chordType].iv.length;
+  var inv = Math.min(chordInv, len - 1);
+  return PC[rootPc] + rootOct + " " + CHORDS[chordType].label + (inv > 0 ? " (" + INV_LABEL[inv] + ")" : "");
+}
+function chordOutOfRange(notes){
+  return notes.some(function(n){ return n < 0 || n > 120; });
+}
+function updateChordOut(){
+  var notes = chordNotes();
+  var ens = notes.map(function(n){ return noteData(n).en; }).join(" ");
+  var qns = notes.map(function(n){ return noteData(n).qName; }).join(" ");
+  document.getElementById("chordOut").textContent = chordName() + " \u2192 " + ens + "  \u00B7  quintas: " + qns;
+  var warn = document.getElementById("chordWarn");
+  if (chordOutOfRange(notes)){
+    warn.textContent = "Aviso: alguna nota de este acorde quedar\u00EDa fuera del rango C0\u2013C10. Baja la octava ra\u00EDz o elige otra inversi\u00F3n o tipo.";
+    warn.classList.add("show");
+  } else {
+    warn.textContent = "";
+    warn.classList.remove("show");
+  }
+  return notes;
+}
+function fixInv(){
+  var len = CHORDS[chordType].iv.length;
+  for (var i = 0; i < invSel.options.length; i++) invSel.options[i].disabled = (i >= len);
+  if (chordInv >= len) chordInv = len - 1;
+  invSel.value = chordInv;
+}
+rootSel.addEventListener("change", function(){ rootPc = +this.value; updateChordOut(); seqSave(); });
+octSel.addEventListener("change", function(){ rootOct = +this.value; updateChordOut(); seqSave(); });
+typeSel.addEventListener("change", function(){ chordType = this.value; fixInv(); updateChordOut(); seqSave(); });
+invSel.addEventListener("change", function(){ chordInv = +this.value; updateChordOut(); seqSave(); });
+durSel.addEventListener("change", function(){ chordDur = parseFloat(this.value); seqSave(); });
+
+/* escucha previa del acorde: suena chordDur pulsos, no se graba */
+var prevTimers = [];
+function stopPrev(){
+  prevTimers.forEach(function(t){ clearTimeout(t); });
+  prevTimers = [];
+  for (var k in voices) if (k.indexOf("prev") === 0) stopVoice(k, true);
+}
+document.getElementById("btnPreview").addEventListener("click", function(){
+  var notes = updateChordOut();
+  if (chordOutOfRange(notes)){
+    seqStatus.innerHTML = "<b>Aviso:</b> ese acorde queda fuera del rango C0\u2013C10 y no puede sonar completo.";
+    return;
+  }
+  ensureAudio();
+  stopPrev();
+  notes.forEach(function(n, i){ startVoice("prev" + i, n); });
+  prevTimers.push(setTimeout(stopPrev, Math.max(140, chordDur * 60000 / bpm)));
+  seqStatus.innerHTML = "Escuchando <b>" + chordName() + "</b> (" + fmtB(chordDur) + " pulsos a " + bpm + " BPM).";
+});
+document.getElementById("btnInsert").addEventListener("click", function(){
+  var notes = updateChordOut();
+  if (chordOutOfRange(notes)){
+    seqStatus.innerHTML = "<b>Aviso:</b> no se insert\u00F3 — alguna nota quedar\u00EDa fuera del rango C0\u2013C10.";
+    return;
+  }
+  var start = seqEnd();
+  seq.push({ kind:"chord", name:chordName(), notes:notes.slice(), start:start, dur:chordDur });
+  seqSave(); renderSeq();
+  seqStatus.innerHTML = "Acorde <b>" + chordName() + "</b> insertado en el pulso " + fmtB(start) + ".";
+});
+
+/* ---------- grabacion en tiempo real ---------- */
+var recActive = false, recStartPerf = 0, recPending = {};
+function seqNoteOn(id, n){
+  if (!recActive) return;
+  if (id.indexOf("seq") === 0 || id.indexOf("prev") === 0) return;
+  recPending[id] = { n:n, t0:performance.now() };
+}
+function seqNoteOff(id){
+  if (!recActive) return;
+  var p = recPending[id]; if (!p) return;
+  delete recPending[id];
+  finalizeRecNote(p.n, p.t0, performance.now());
+}
+function finalizeRecNote(n, t0, t1){
+  var start = (t0 - recStartPerf) / 1000 / spb();
+  var dur = (t1 - t0) / 1000 / spb();
+  if (start < 0) start = 0;
+  var g = QUANT_GRID[quant] || 0;
+  if (g > 0){
+    start = Math.round(start / g) * g;
+    dur = Math.max(g, Math.round(dur / g) * g);
+  }
+  if (dur < 0.05) dur = 0.05;
+  seq.push({ kind:"note", name:"", notes:[n],
+             start:Math.round(start * 1000) / 1000, dur:Math.round(dur * 1000) / 1000 });
+  seqSave(); renderSeq();
+}
+function beginRec(){
+  recActive = true;
+  recPending = {};
+  recStartPerf = performance.now();
+  seqStateStr = "Grabando"; refreshSelChips();
+  btnRec.textContent = "\u25A0 Detener grabaci\u00F3n";
+  btnRec.classList.add("rec-on"); btnRec.setAttribute("aria-pressed", "true");
+  metroStart();
+  seqStatus.innerHTML = "<b>Grabando\u2026</b> toca el piano (dedos, multit\u00E1ctil, glissando o teclado de computadora). Cada nota se guarda con su inicio y duraci\u00F3n en pulsos a " + bpm + " BPM.";
+}
+function stopRecording(silent){
+  if (ciActive) cancelCountIn();
+  if (recActive){
+    var now = performance.now();
+    for (var id in recPending) finalizeRecNote(recPending[id].n, recPending[id].t0, now);
+    recPending = {};
+    recActive = false;
+  }
+  if (!playing) metroStop();
+  seqStateStr = playing ? "Reproduciendo" : "Detenida"; refreshSelChips();
+  btnRec.textContent = "\u25CF Grabar";
+  btnRec.classList.remove("rec-on"); btnRec.setAttribute("aria-pressed", "false");
+  if (!silent) seqStatus.innerHTML = "Grabaci\u00F3n detenida. La secuencia tiene <b>" + seq.length + "</b> eventos.";
+}
+btnRec.addEventListener("click", function(){
+  if (ciActive){ cancelCountIn(); seqStatus.textContent = "Cuenta de entrada cancelada."; return; }
+  if (recActive){ stopRecording(); return; }
+  if (playing) stopPlayback();
+  stopPrev();
+  ensureAudio();
+  if (countInOn){
+    btnRec.textContent = "Cancelar cuenta";
+    runCountIn(function(){ beginRec(); });
+  } else beginRec();
+});
+
+/* ---------- reproduccion ---------- */
+var playing = false, playTimers = [], playGen = 0;
+function clearPlayTimers(){
+  playTimers.forEach(function(t){ clearTimeout(t); });
+  playTimers = [];
+}
+function stopSeqVoices(){
+  for (var k in voices) if (k.indexOf("seq") === 0) stopVoice(k, true);
+}
+function highlightEv(idx, on){
+  var r = document.querySelector('#seqList [data-ev="' + idx + '"]');
+  if (r) r.classList.toggle("now", on);
+}
+function beginPlay(){
+  if (!seq.length) return;
+  playing = true;
+  playGen++;
+  var gen = playGen, spbMs = 60000 / bpm, total = seqEnd();
+  seqStateStr = "Reproduciendo"; refreshSelChips();
+  btnPlay.textContent = "\u25A0 Detener";
+  btnPlay.classList.add("play-on"); btnPlay.setAttribute("aria-pressed", "true");
+  metroStart();
+  seq.forEach(function(ev, idx){
+    playTimers.push(setTimeout(function(){
+      ev.notes.forEach(function(n, j){ startVoice("seq" + gen + "_" + idx + "_" + j, n); });
+      highlightEv(idx, true);
+    }, ev.start * spbMs));
+    playTimers.push(setTimeout(function(){
+      ev.notes.forEach(function(n, j){ stopVoice("seq" + gen + "_" + idx + "_" + j); });
+      highlightEv(idx, false);
+    }, (ev.start + ev.dur) * spbMs));
+  });
+  playTimers.push(setTimeout(function(){
+    if (!playing) return;
+    if (loopOn && seq.length){
+      stopSeqVoices();
+      clearPlayTimers();
+      beginPlay();
+    } else stopPlayback();
+  }, total * spbMs + 90));
+  seqStatus.innerHTML = "<b>Reproduciendo</b> la secuencia (" + fmtB(total) + " pulsos a " + bpm + " BPM) con la afinaci\u00F3n activa.";
+}
+function stopPlayback(){
+  clearPlayTimers();
+  stopSeqVoices();
+  stopPrev();
+  playing = false;
+  if (!recActive) metroStop();
+  seqStateStr = recActive ? "Grabando" : "Detenida"; refreshSelChips();
+  btnPlay.textContent = "\u25B6 Reproducir";
+  btnPlay.classList.remove("play-on"); btnPlay.setAttribute("aria-pressed", "false");
+  var rows = document.querySelectorAll("#seqList .evrow.now");
+  rows.forEach(function(r){ r.classList.remove("now"); });
+}
+btnPlay.addEventListener("click", function(){
+  if (ciActive){ cancelCountIn(); seqStatus.textContent = "Cuenta de entrada cancelada."; return; }
+  if (playing){ stopPlayback(); seqStatus.textContent = "Reproducci\u00F3n detenida."; return; }
+  if (!seq.length){ seqStatus.textContent = "La secuencia est\u00E1 vac\u00EDa: inserta un acorde o graba algunas notas primero."; return; }
+  if (recActive) stopRecording(true);
+  ensureAudio();
+  if (countInOn){
+    btnPlay.textContent = "Cancelar cuenta";
+    runCountIn(function(){ beginPlay(); });
+  } else beginPlay();
+});
+
+/* ---------- lista de la secuencia ---------- */
+function evLabel(ev){
+  if (ev.kind === "chord") return ev.name || "Acorde";
+  var d = noteData(ev.notes[0]);
+  return d.en + " \u00B7 " + d.qLabel;
+}
+function evSub(ev){
+  var ens = ev.notes.map(function(n){ return noteData(n).en; }).join(" ");
+  var qns = ev.notes.map(function(n){ return noteData(n).qName; }).join(" ");
+  return ens + " \u00B7 quintas: " + qns;
+}
+function renderSeq(){
+  var list = document.getElementById("seqList");
+  if (!seq.length){
+    list.innerHTML = '<div class="seq-empty">Secuencia vac\u00EDa — inserta un acorde o pulsa Grabar y toca el piano.</div>';
+  } else {
+    var order = seq.map(function(ev, i){ return i; }).sort(function(a, b){
+      return (seq[a].start - seq[b].start) || (a - b);
+    });
+    list.innerHTML = "";
+    order.forEach(function(i){
+      var ev = seq[i];
+      var row = document.createElement("div");
+      row.className = "evrow";
+      row.setAttribute("data-ev", i);
+      row.innerHTML = '<span class="pos mono">Pulso ' + fmtB(ev.start) + '</span>' +
+        '<span class="ev-main"></span>' +
+        '<span class="ev-dur mono">' + fmtB(ev.dur) + ' pulsos</span>' +
+        '<span class="ev-sub"></span>';
+      row.querySelector(".ev-main").textContent = evLabel(ev);
+      row.querySelector(".ev-sub").textContent = evSub(ev);
+      list.appendChild(row);
+    });
+  }
+  renderSeqTotals();
+}
+function renderSeqTotals(){
+  var total = seqEnd();
+  document.getElementById("seqTotals").textContent =
+    "Duraci\u00F3n total: " + fmtB(total) + " pulsos \u00B7 " + (total * spb()).toFixed(1) + " s a " + bpm + " BPM \u00B7 " + seq.length + " eventos";
+}
+document.getElementById("btnDelLast").addEventListener("click", function(){
+  if (!seq.length){ seqStatus.textContent = "No hay eventos que borrar."; return; }
+  var best = 0;
+  seq.forEach(function(ev, i){
+    if (ev.start > seq[best].start ||
+        (ev.start === seq[best].start && ev.start + ev.dur >= seq[best].start + seq[best].dur)) best = i;
+  });
+  var removed = seq.splice(best, 1)[0];
+  seqSave(); renderSeq();
+  seqStatus.innerHTML = "Se borr\u00F3 el \u00FAltimo evento: <b>" + evLabel(removed) + "</b> (pulso " + fmtB(removed.start) + ").";
+});
+document.getElementById("btnClear").addEventListener("click", function(){
+  if (playing) stopPlayback();
+  if (recActive) stopRecording(true);
+  seq = [];
+  seqSave(); renderSeq();
+  seqStatus.textContent = "Secuencia limpia. Inserta un acorde o pulsa Grabar para empezar de nuevo.";
+});
+
+/* ---------- interruptores: bucle, sonido de metronomo, cuenta, cuantizacion ---------- */
+function syncToggle(btn, on, txtOn, txtOff){
+  btn.classList.toggle("on", on);
+  btn.setAttribute("aria-pressed", on ? "true" : "false");
+  btn.textContent = on ? txtOn : txtOff;
+}
+btnLoop.addEventListener("click", function(){
+  loopOn = !loopOn;
+  syncToggle(btnLoop, loopOn, "Repetir en bucle: s\u00ED", "Repetir en bucle: no");
+  seqSave();
+});
+btnMetroSnd.addEventListener("click", function(){
+  metroSndOn = !metroSndOn;
+  syncToggle(btnMetroSnd, metroSndOn, "Sonido: encendido", "Sonido: apagado");
+  if (metroSndOn){ ensureAudio(); metroClick(true); }
+  seqSave();
+});
+btnCountIn.addEventListener("click", function(){
+  countInOn = !countInOn;
+  syncToggle(btnCountIn, countInOn, "Cuenta de entrada (4 pulsos): s\u00ED", "Cuenta de entrada (4 pulsos): no");
+  seqSave();
+});
+document.getElementById("quantSel").addEventListener("change", function(){
+  quant = this.value;
+  seqSave();
+  seqStatus.textContent = quant === "off"
+    ? "Cuantizaci\u00F3n desactivada: la grabaci\u00F3n conserva tu tiempo real."
+    : "Cuantizaci\u00F3n " + this.options[this.selectedIndex].textContent + ": al grabar, inicios y duraciones se ajustan a esa rejilla.";
+});
+
+/* ---------- init del panel ---------- */
+rootSel.value = rootPc;
+octSel.value = rootOct;
+typeSel.value = chordType;
+durSel.value = String(chordDur);
+document.getElementById("quantSel").value = quant;
+fixInv();
+invSel.value = chordInv;
+syncToggle(btnLoop, loopOn, "Repetir en bucle: s\u00ED", "Repetir en bucle: no");
+syncToggle(btnMetroSnd, metroSndOn, "Sonido: encendido", "Sonido: apagado");
+syncToggle(btnCountIn, countInOn, "Cuenta de entrada (4 pulsos): s\u00ED", "Cuenta de entrada (4 pulsos): no");
+updateChordOut();
+renderSeq();
+setBPM(bpm);
+refreshSelChips();
+})();
+</script>
+</body>
+</html>
