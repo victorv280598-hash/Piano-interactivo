@@ -49,25 +49,78 @@
   #geoCanvas{height:auto;aspect-ratio:36/43}
   .geo-readout{font-size:.78rem;color:var(--muted);margin-top:8px;line-height:1.55}
   .geo-readout strong{color:var(--text)}
+
+  [hidden]{display:none!important}
+  button,select,input[type=number],input[type=text]{min-height:40px}
+  button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible,.key-white:focus-visible,.key-black:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+  .mode-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+  .mode-tabs button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;text-align:left}
+  .mode-tabs button span{font-size:.74rem;color:var(--muted);font-weight:400}
+  .mode-tabs button.active{background:var(--accent);color:#05080f;border-color:var(--accent)}
+  .mode-tabs button.active span{color:#12324a}
+  .dynamic-panel,.preset-panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:12px}
+  .dynamic-status-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+  #dynamicStatus{font-size:.9rem;color:var(--text)}
+  #dynamicHint{font-size:.8rem;color:var(--muted);margin-top:5px}
+  .preset-heading{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start;justify-content:space-between;margin-bottom:10px}
+  .preset-heading h2{font-size:1rem;color:var(--accent);margin-bottom:3px}
+  .preset-heading p{font-size:.8rem;color:var(--muted);max-width:620px}
+  .scope-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:.8rem;color:var(--muted)}
+  .scope-row button.active{background:var(--accent);color:#05080f;border-color:var(--accent);font-weight:700}
+  .preset-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px}
+  .preset-card{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:11px;min-height:104px}
+  .preset-card strong{font-size:.92rem;color:var(--text)}
+  .preset-card span{font-size:.76rem;color:var(--muted);font-weight:400;line-height:1.35}
+  .preset-card .preset-category{font-size:.68rem;text-transform:uppercase;letter-spacing:.04em;color:var(--accent);font-weight:700}
+  .preset-card.active{border-color:var(--accent);box-shadow:0 0 0 2px rgba(56,189,248,.35);background:#12324a}
+  .advanced-box{margin-top:10px;border:1px solid var(--border);border-radius:8px;padding:10px;background:rgba(26,33,48,.45)}
+  .advanced-box summary{cursor:pointer;font-weight:700;color:var(--text);padding:4px 0}
+  .advanced-box .control-row{margin-top:8px}
+  details.card>summary{cursor:pointer;list-style:none;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;border-bottom:1px solid var(--border);padding-bottom:7px;margin-bottom:10px}
+  details.card>summary::-webkit-details-marker{display:none}
+  details.card>summary span{font-size:.95rem;font-weight:700;color:var(--accent)}
+  details.card>summary small{font-size:.74rem;color:var(--muted)}
+  details.card>summary::after{content:'▾';margin-left:auto;color:var(--muted)}
+  details.card:not([open])>summary{border-bottom:0;margin-bottom:0;padding-bottom:0}
+  details.card:not([open])>summary::after{content:'▸'}
+  body[data-mode="create"] .card[data-card="sequence"]{order:1}
+  body[data-mode="create"] .card[data-card="sound"]{order:2}
+  body[data-mode="explore"] .card[data-card="geometry"]{order:1}
+  body[data-mode="explore"] .card[data-card="cymatic"]{order:2}
+  body[data-mode="explore"] .card[data-card="analyzer"]{order:3}
+  body[data-mode="lab"] .card[data-card="sound"]{order:1}
+  body[data-mode="lab"] .card[data-card="binaural"]{order:2}
+  body[data-mode="lab"] .card[data-card="sequence"]{order:3}
+  body[data-mode="lab"] .card[data-card="cymatic"]{order:4}
+  body[data-mode="lab"] .card[data-card="analyzer"]{order:5}
+  body[data-mode="lab"] .card[data-card="geometry"]{order:6}
+  @media (max-width:640px){
+    body{padding:10px}
+    .mode-tabs button{padding:9px}
+    .preset-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .preset-card{min-height:112px;padding:9px}
+    .grid{grid-template-columns:minmax(0,1fr)}
+    .piano-wrapper{top:0}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{transition:none!important;scroll-behavior:auto!important}
+  }
 </style>
 </head>
-<body>
+<body data-mode="create">
 <header>
   <div>
     <h1>Laboratorio Acústico &amp; Piano Interactivo</h1>
-    <div style="font-size:.75rem;color:var(--muted)">Matriz Logarítmica 121 Semitonos (C0–C10) · Síntesis DSP, Cimática y Análisis de Fase</div>
+    <div style="font-size:.78rem;color:var(--muted)">Piano C0–C10 · crea música, explora patrones y ajusta el sonido</div>
   </div>
-  <div style="display:flex;gap:6px;flex-wrap:wrap">
-    <select id="labPreset" title="Banco de Presets de Laboratorio">
-      <option value="piano">Preset: Piano Acústico Estándar</option>
-      <option value="alpha">Preset: Ondas Binaurales Alfa (10 Hz)</option>
-      <option value="theta">Preset: Meditación Theta (6 Hz)</option>
-      <option value="gamma">Preset: Enfoque Gamma (40 Hz)</option>
-      <option value="pad">Preset: Pad Etéreo + LFO Filtro</option>
-    </select>
-    <button id="recWavBtn" class="danger">● Grabar .WAV</button>
-  </div>
+  <button id="recWavBtn" class="danger">● Grabar sesión</button>
 </header>
+
+<nav class="mode-tabs" aria-label="Modo de uso">
+  <button type="button" data-mode-button="create" class="active" aria-pressed="true"><strong>Crear</strong><span>Presets y secuencia</span></button>
+  <button type="button" data-mode-button="explore" aria-pressed="false"><strong>Explorar</strong><span>Agua, laberinto e intervalos</span></button>
+  <button type="button" data-mode-button="lab" aria-pressed="false"><strong>Laboratorio</strong><span>Todos los controles</span></button>
+</nav>
 
 <section class="piano-wrapper">
   <div class="piano-controls">
@@ -84,12 +137,55 @@
     </div>
     <div id="liveNoteDisplay" class="badge">Sonando: —</div>
   </div>
-  <div class="piano-scroll" id="pianoScroll"><div class="piano-keys" id="pianoKeys"></div></div>
+  <div class="piano-scroll" id="pianoScroll" aria-label="Piano interactivo de C0 a C10"><div class="piano-keys" id="pianoKeys"></div></div>
+</section>
+
+
+<section class="dynamic-panel" aria-label="Estado actual">
+  <div class="dynamic-status-row">
+    <strong id="dynamicStatus">Cargando configuración…</strong>
+    <span id="presetModifiedBadge" class="badge" hidden>Preset modificado</span>
+    <button type="button" id="undoPresetBtn" disabled>Deshacer</button>
+  </div>
+  <p id="dynamicHint" aria-live="polite">Elige una configuración lista o toca el piano para empezar.</p>
+</section>
+
+<section class="preset-panel" aria-labelledby="presetHeading">
+  <div class="preset-heading">
+    <div>
+      <h2 id="presetHeading">Configuraciones listas para crear</h2>
+      <p>Cada tarjeta carga sonido, visuales y una progresión inicial. Después puedes cambiar lo que quieras.</p>
+    </div>
+    <div class="scope-row" role="group" aria-label="Qué aplicar al elegir una configuración">
+      <span>Aplicar:</span>
+      <button type="button" data-scope-button="all" class="active" aria-pressed="true">Todo</button>
+      <button type="button" data-scope-button="sound" aria-pressed="false">Solo sonido</button>
+      <button type="button" data-scope-button="visual" aria-pressed="false">Solo visuales</button>
+    </div>
+  </div>
+  <div id="presetGrid" class="preset-grid"></div>
+  <details class="advanced-box">
+    <summary>Mis configuraciones</summary>
+    <div class="control-row">
+      <label>Nombre<input type="text" id="userPresetName" placeholder="Mi configuración"></label>
+      <button type="button" id="saveUserPresetBtn" class="primary">Guardar actual</button>
+      <label>Guardadas
+        <select id="userPresetSelect"><option value="">— Ninguna guardada —</option></select>
+      </label>
+    </div>
+    <div class="control-row">
+      <button type="button" id="applyUserPresetBtn">Aplicar guardada</button>
+      <button type="button" id="renameUserPresetBtn">Renombrar</button>
+      <button type="button" id="deleteUserPresetBtn">Borrar guardada</button>
+      <button type="button" id="exportUserPresetBtn">Exportar JSON</button>
+      <label style="flex:0 1 auto">Importar JSON<input type="file" id="importUserPresetFile" accept=".json,application/json"></label>
+    </div>
+  </details>
 </section>
 
 <div class="grid">
-  <div class="card">
-    <h2>1. Síntesis, Envolvente ADSR &amp; LFO</h2>
+  <details class="card" data-card="sound" data-modes="create lab">
+    <summary><span>Sonido del piano</span><small>síntesis, envolvente ADSR y LFO</small></summary>
     <div class="control-row">
       <label>Forma de Onda
         <select id="waveType">
@@ -119,10 +215,10 @@
       <label>Frecuencia LFO (Hz)<input type="number" id="lfoRate" value="4.5" min="0.1" max="25" step="0.1"></label>
       <label>Profundidad LFO<input type="number" id="lfoDepth" value="15" min="0" max="500" step="5"></label>
     </div>
-  </div>
+  </details>
 
-  <div class="card">
-    <h2>2. Generador Binaural &amp; Microtonalidad</h2>
+  <details class="card" data-card="binaural" data-modes="lab">
+    <summary><span>Pulso binaural</span><small>usar audífonos · microtonalidad</small></summary>
     <div class="control-row">
       <label>Portadora Izquierda (Hz)<input type="number" id="binBase" value="200" min="40" max="1000"></label>
       <label>Desfase Binaural Δ (Hz)<input type="number" id="binBeat" value="10" min="0" max="60" step="0.5"></label>
@@ -130,12 +226,13 @@
     </div>
     <div class="control-row">
       <button id="toggleBinauralBtn" class="primary">Activar Pulso Binaural Estéreo</button>
-      <span style="font-size:.75rem;color:var(--muted)">Usa audífonos para percibir el batimiento cerebral.</span>
+      <button type="button" id="gammaPresetBtn">Preparar Gamma 40 Hz</button>
+      <span style="font-size:.75rem;color:var(--muted)">Usa audífonos y volumen bajo. Preparar no enciende el pulso.</span>
     </div>
-  </div>
+  </details>
 
-  <div class="card">
-    <h2>3. Cimática del Agua (Patrón Nodal)</h2>
+  <details class="card" data-card="cymatic" data-modes="explore lab" open>
+    <summary><span>Agua y patrones</span><small>cimática por capas</small></summary>
     <div class="control-row">
       <label>Modo Visual
         <select id="cymaticMode">
@@ -156,11 +253,11 @@
       <label>Simetría caleidoscopio<input type="range" id="kaleidoSegments" min="4" max="16" step="2" value="8"></label>
       <label>Profundidad fractal<input type="range" id="fractalDepth" min="1" max="5" step="1" value="3"></label>
     </div>
-    <canvas id="cymaticCanvas" width="320" height="170"></canvas>
-  </div>
+    <canvas id="cymaticCanvas" width="320" height="170" role="img" aria-label="Patrones de cimática, ondas de agua, caleidoscopio y fractalidad"></canvas>
+  </details>
 
-  <div class="card">
-    <h2>4. Analizador Espectral &amp; Lissajous XY</h2>
+  <details class="card" data-card="analyzer" data-modes="explore lab" open>
+    <summary><span>Ver el sonido</span><small>espectro, onda y Lissajous</small></summary>
     <div class="control-row">
       <label>Vista Analizador
         <select id="scopeMode">
@@ -171,113 +268,119 @@
       </label>
       <button id="exportCsvBtn">Exportar Telemetría CSV</button>
     </div>
-    <canvas id="scopeCanvas" width="320" height="170"></canvas>
+    <canvas id="scopeCanvas" width="320" height="170" role="img" aria-label="Analizador visual del sonido"></canvas>
     <div class="telemetry">
       <div class="tel-box"><span>Frec. Pico</span><strong id="telPeak">0 Hz</strong></div>
       <div class="tel-box"><span>Centroide</span><strong id="telCentroid">0 Hz</strong></div>
       <div class="tel-box"><span>Long. Onda</span><strong id="telWave">0 nm</strong></div>
     </div>
-  </div>
+  </details>
 
-  <div class="card">
-    <h2>5. Secuenciador Polifónico &amp; Progresiones Clásicas</h2>
-    <div class="control-row">
-      <label>Tempo (BPM)<input type="number" id="seqBpm" value="75" min="30" max="240"></label>
-      <label>Cargar Obra Clásica
-        <select id="classicalPreset">
-          <option value="">— Elegir —</option>
-          <option value="debussy">Debussy (progresión)</option>
-          <option value="pachelbel">Pachelbel (Canon)</option>
-          <option value="satie">Satie (Gymnopédie)</option>
-        </select>
-      </label>
-      <button id="loadPresetSeqBtn">Cargar Progresión</button>
-    </div>
-    <div class="control-row">
-      <label>Raíz
-        <select id="chordRoot">
-          <option value="0">C</option><option value="1">C#</option><option value="2">D</option>
-          <option value="3">D#</option><option value="4">E</option><option value="5">F</option>
-          <option value="6">F#</option><option value="7">G</option><option value="8">G#</option>
-          <option value="9">A</option><option value="10">A#</option><option value="11">B</option>
-        </select>
-      </label>
-      <label>Octava<input type="number" id="chordOctave" value="4" min="0" max="9"></label>
-      <label>Tipo de acorde
-        <select id="chordType">
-          <option value="single">Nota sola</option>
-          <option value="major" selected>Mayor</option>
-          <option value="minor">Menor</option>
-          <option value="dim">Disminuido</option>
-          <option value="aug">Aumentado</option>
-          <option value="sus2">Sus2</option>
-          <option value="sus4">Sus4</option>
-          <option value="dom7">7 (dominante)</option>
-          <option value="maj7">Maj7</option>
-          <option value="min7">m7</option>
-          <option value="m7b5">m7♭5</option>
-          <option value="add9">Add9</option>
-        </select>
-      </label>
-      <label>Inversión
-        <select id="chordInversion">
-          <option value="0">Fundamental</option>
-          <option value="1">1ª inversión</option>
-          <option value="2">2ª inversión</option>
-          <option value="3">3ª inversión</option>
-        </select>
-      </label>
-      <label>Duración (pulsos)
-        <select id="stepBeats">
-          <option value="0.5">0.5</option>
-          <option value="1">1</option>
-          <option value="2" selected>2</option>
-          <option value="3">3</option>
-          <option value="4">4</option>
-          <option value="6">6</option>
-          <option value="8">8</option>
-        </select>
-      </label>
-    </div>
-    <div class="control-row">
-      <button id="previewChordBtn">Escuchar acorde</button>
-      <button id="addChordBtn" class="primary">+ Agregar acorde</button>
-      <button id="addActiveBtn">+ Notas sonando</button>
-      <button id="addRestBtn">+ Silencio</button>
-      <button id="captureBtn">Capturar del piano: No</button>
-    </div>
+  <details class="card" data-card="sequence" data-modes="create lab" open>
+    <summary><span>Crear una secuencia</span><small>acordes, progresiones y reproducción</small></summary>
     <div class="control-row">
       <button id="playSeqBtn" class="primary">▶ Reproducir</button>
       <button id="stopSeqBtn">■ Detener</button>
       <button id="loopSeqBtn">Bucle: No</button>
+      <label>Tempo (BPM)<input type="number" id="seqBpm" value="75" min="30" max="240"></label>
       <button id="clearSeqBtn">Limpiar</button>
-    </div>
-    <div class="control-row">
-      <label>Nombre de la secuencia<input type="text" id="seqName" placeholder="Mi secuencia"></label>
-      <button id="saveSeqBtn">Guardar</button>
-      <label>Guardadas
-        <select id="savedSeqs"><option value="">— Ninguna —</option></select>
-      </label>
-      <button id="loadSeqBtn">Cargar</button>
-      <button id="deleteSeqBtn">Borrar guardada</button>
-    </div>
-    <div class="control-row">
-      <button id="exportSeqBtn">Exportar JSON</button>
-      <label style="flex:0 1 auto">Importar JSON<input type="file" id="importSeqFile" accept=".json,application/json"></label>
     </div>
     <div class="seq-status" id="seqStatus">Sin pasos. Agrega acordes, captura notas del piano o carga una progresión.</div>
     <div class="seq-list" id="seqList"></div>
-  </div>
+    <details class="advanced-box">
+      <summary>Agregar y editar acordes</summary>
+      <div class="control-row">
+        <label>Progresión clásica
+          <select id="classicalPreset">
+            <option value="">— Elegir —</option>
+            <option value="debussy">Debussy (progresión)</option>
+            <option value="pachelbel">Pachelbel (Canon)</option>
+            <option value="satie">Satie (Gymnopédie)</option>
+          </select>
+        </label>
+        <button id="loadPresetSeqBtn">Cargar progresión</button>
+      </div>
+      <div class="control-row">
+        <label>Raíz
+          <select id="chordRoot">
+            <option value="0">C</option><option value="1">C#</option><option value="2">D</option>
+            <option value="3">D#</option><option value="4">E</option><option value="5">F</option>
+            <option value="6">F#</option><option value="7">G</option><option value="8">G#</option>
+            <option value="9">A</option><option value="10">A#</option><option value="11">B</option>
+          </select>
+        </label>
+        <label>Octava<input type="number" id="chordOctave" value="4" min="0" max="9"></label>
+        <label>Tipo de acorde
+          <select id="chordType">
+            <option value="single">Nota sola</option>
+            <option value="major" selected>Mayor</option>
+            <option value="minor">Menor</option>
+            <option value="dim">Disminuido</option>
+            <option value="aug">Aumentado</option>
+            <option value="sus2">Sus2</option>
+            <option value="sus4">Sus4</option>
+            <option value="dom7">7 (dominante)</option>
+            <option value="maj7">Maj7</option>
+            <option value="min7">m7</option>
+            <option value="m7b5">m7♭5</option>
+            <option value="add9">Add9</option>
+          </select>
+        </label>
+        <label>Inversión
+          <select id="chordInversion">
+            <option value="0">Fundamental</option>
+            <option value="1">1ª inversión</option>
+            <option value="2">2ª inversión</option>
+            <option value="3">3ª inversión</option>
+          </select>
+        </label>
+        <label>Duración (pulsos)
+          <select id="stepBeats">
+            <option value="0.5">0.5</option>
+            <option value="1">1</option>
+            <option value="2" selected>2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+            <option value="6">6</option>
+            <option value="8">8</option>
+          </select>
+        </label>
+      </div>
+      <div class="control-row">
+        <button id="previewChordBtn">Escuchar acorde</button>
+        <button id="addChordBtn" class="primary">+ Agregar acorde</button>
+        <button id="addActiveBtn">+ Notas sonando</button>
+        <button id="addRestBtn">+ Silencio</button>
+        <button id="captureBtn">Capturar del piano: No</button>
+      </div>
+    </details>
+    <details class="advanced-box">
+      <summary>Guardar e importar secuencia</summary>
+      <div class="control-row">
+        <label>Nombre de la secuencia<input type="text" id="seqName" placeholder="Mi secuencia"></label>
+        <button id="saveSeqBtn">Guardar</button>
+        <label>Guardadas
+          <select id="savedSeqs"><option value="">— Ninguna —</option></select>
+        </label>
+        <button id="loadSeqBtn">Cargar</button>
+        <button id="deleteSeqBtn">Borrar guardada</button>
+      </div>
+      <div class="control-row">
+        <button id="exportSeqBtn">Exportar JSON</button>
+        <label style="flex:0 1 auto">Importar JSON<input type="file" id="importSeqFile" accept=".json,application/json"></label>
+      </div>
+    </details>
+  </details>
 
-  <div class="card">
-    <h2>6. Geometría Interna: Laberinto &amp; Intervalos</h2>
+  <details class="card" data-card="geometry" data-modes="explore lab" open>
+    <summary><span>Laberinto e intervalos</span><small>chakras 1–8 y razones</small></summary>
     <div class="layer-row">
       <label class="layer-toggle"><input type="checkbox" id="layerLabyrinth" checked> Laberinto chakras 1–8</label>
       <label class="layer-toggle"><input type="checkbox" id="layerIntervals" checked> Intervalos / 3 ejes magnéticos</label>
     </div>
-    <canvas id="geoCanvas" width="720" height="860"></canvas>
+    <canvas id="geoCanvas" width="720" height="860" role="img" aria-label="Laberinto de chakras e intervalos musicales"></canvas>
     <div class="geo-readout" id="geoReadout">Toca una nota: el laberinto marca su nivel 1–8 y la tabla resalta su intervalo. Con dos notas muestra la razón entre la grave y la aguda.</div>
-  </div>
+  </details>
 </div>
 
 <script>
@@ -285,6 +388,7 @@ const AudioCtx = window.AudioContext || window.webkitAudioContext;
 let ctx = null, masterGain, limiter, analyserL, analyserR, splitter, destStream, mediaRecorder;
 let recordedChunks = [], isRecording = false;
 const activeNotes = new Map();
+let currentCenterOctave = 4;
 const telemetryLog = [];
 function initAudio() {
   if (ctx) return;
@@ -329,6 +433,9 @@ for (let midi = 0; midi <= 120; midi++) {
   key.className = isBlack ? 'key-black' : 'key-white';
   key.style.setProperty('--glow', color);
   key.innerHTML = `<div class="key-dot" style="background:${color}"></div><strong>${noteName(midi)}</strong><span class="q-label">${Q_LABELS[noteIdx]}</span>`;
+  key.setAttribute('role', 'button');
+  key.setAttribute('aria-label', `Nota ${noteName(midi)}`);
+  key.tabIndex = -1;
   if (isBlack) key.style.left = `${(whiteIndex * 38) - 12}px`;
   else whiteIndex++;
   const start = e => { e.preventDefault(); noteOn(midi); };
@@ -337,12 +444,17 @@ for (let midi = 0; midi <= 120; midi++) {
   key.addEventListener('pointerup', stop);
   key.addEventListener('pointerleave', stop);
   key.addEventListener('pointercancel', stop);
+  key.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') start(e); });
+  key.addEventListener('keyup', e => { if (e.key === 'Enter' || e.key === ' ') stop(e); });
   pianoKeysEl.appendChild(key);
   keyElements.set(midi, key);
 }
 function scrollToOctave(oct) {
-  const el = keyElements.get(oct * 12);
-  if (el) document.getElementById('pianoScroll').scrollTo({ left: el.offsetLeft - 40, behavior: 'smooth' });
+  currentCenterOctave = Math.min(10, Math.max(0, oct));
+  const el = keyElements.get(currentCenterOctave * 12);
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (el) document.getElementById('pianoScroll').scrollTo({ left: el.offsetLeft - 40, behavior: reduced ? 'auto' : 'smooth' });
+  if (window.__laboratorioConsolidationReady) notifyStateChanged();
 }
 setTimeout(() => scrollToOctave(4), 100);
 
@@ -405,23 +517,34 @@ function noteOff(midi) {
 }
 function updateLiveDisplay() {
   const disp = document.getElementById('liveNoteDisplay');
-  if (activeNotes.size === 0) { disp.textContent = 'Sonando: —'; return; }
-  disp.textContent = 'Sonando: ' + Array.from(activeNotes.entries())
-    .map(([m, n]) => `${noteName(m)} (${n.freq.toFixed(1)} Hz)`).join(' · ');
+  if (activeNotes.size === 0) {
+    disp.textContent = 'Sonando: —';
+  } else {
+    disp.textContent = 'Sonando: ' + Array.from(activeNotes.entries())
+      .map(([m, n]) => `${noteName(m)} (${n.freq.toFixed(1)} Hz)`).join(' · ');
+  }
+  if (window.__laboratorioConsolidationReady) updateDynamicStatus();
 }
 
 let binNodes = null;
-document.getElementById('toggleBinauralBtn').onclick = function() {
+function updateBinauralButton() {
+  const button = document.getElementById('toggleBinauralBtn');
+  button.textContent = binNodes ? 'Detener pulso binaural' : 'Activar pulso binaural';
+  button.classList.toggle('primary', !binNodes);
+}
+function stopBinaural() {
+  if (binNodes) {
+    binNodes.oscL.stop();
+    binNodes.oscR.stop();
+    binNodes = null;
+  }
+  updateBinauralButton();
+}
+function startBinaural() {
   initAudio();
   if (ctx.state === 'suspended') ctx.resume();
-  if (binNodes) {
-    binNodes.oscL.stop(); binNodes.oscR.stop(); binNodes = null;
-    this.textContent = 'Activar Pulso Binaural Estéreo';
-    this.classList.add('primary');
-    return;
-  }
-  const base = parseFloat(document.getElementById('binBase').value);
-  const beat = parseFloat(document.getElementById('binBeat').value);
+  const base = parseFloat(document.getElementById('binBase').value) || 200;
+  const beat = parseFloat(document.getElementById('binBeat').value) || 0;
   const oscL = ctx.createOscillator(), oscR = ctx.createOscillator();
   const panL = ctx.createStereoPanner(), panR = ctx.createStereoPanner();
   const gain = ctx.createGain();
@@ -434,19 +557,14 @@ document.getElementById('toggleBinauralBtn').onclick = function() {
   gain.connect(masterGain);
   oscL.start(); oscR.start();
   binNodes = { oscL, oscR };
-  this.textContent = 'Detener Pulso Binaural';
-  this.classList.remove('primary');
+  updateBinauralButton();
+}
+document.getElementById('toggleBinauralBtn').onclick = function() {
+  if (binNodes) stopBinaural();
+  else startBinaural();
+  if (window.__laboratorioConsolidationReady) updateDynamicStatus();
 };
 
-document.getElementById('labPreset').onchange = function() {
-  const p = this.value;
-  const $ = id => document.getElementById(id);
-  if (p === 'piano') { $('waveType').value='triangle'; $('filterFreq').value=3200; $('adsrA').value=0.02; $('adsrD').value=0.3; $('adsrS').value=0.4; $('lfoTarget').value='none'; }
-  if (p === 'alpha') { $('binBase').value=200; $('binBeat').value=10; $('waveType').value='sine'; }
-  if (p === 'theta') { $('binBase').value=150; $('binBeat').value=6; $('waveType').value='sine'; }
-  if (p === 'gamma') { $('binBase').value=250; $('binBeat').value=40; $('waveType').value='sine'; }
-  if (p === 'pad') { $('waveType').value='sawtooth'; $('filterFreq').value=900; $('adsrA').value=0.6; $('adsrS').value=0.8; $('lfoTarget').value='filter'; $('lfoRate').value=0.4; $('lfoDepth').value=400; }
-};
 
 let sequence = [], seqTimer = null, isLooping = false;
 let seqCapture = false, seqPlaying = false, seqStepTimeouts = [];
@@ -514,7 +632,7 @@ function renderSequence() {
   list.innerHTML = sequence.map((ev, i) => {
     const notes = ev.midis.length ? ev.midis.map(noteName).join(' ') : 'silencio';
     return `<div class="seq-item" data-i="${i}" title="Toca para escuchar este paso">
-      <span><strong>#${i+1}</strong> ${ev.name} <span style="color:var(--muted)">${notes}</span></span>
+      <span><strong>#${i+1}</strong> ${escapeHtml(ev.name)} <span style="color:var(--muted)">${escapeHtml(notes)}</span></span>
       <span>${ev.beats} pulsos</span>
       <span class="seq-btns">
         <button data-act="up" data-i="${i}" title="Subir">↑</button>
@@ -525,6 +643,7 @@ function renderSequence() {
     </div>`;
   }).join('');
   seqStatus();
+  notifyStateChanged();
 }
 function previewStep(ev) {
   if (!ev || ev.midis.length === 0) return;
@@ -577,6 +696,7 @@ document.getElementById('clearSeqBtn').onclick = () => { stopSequence(); sequenc
 document.getElementById('loopSeqBtn').onclick = function() {
   isLooping = !isLooping;
   this.textContent = `Bucle: ${isLooping ? 'Sí' : 'No'}`;
+  notifyStateChanged();
 };
 function stopSequence() {
   clearTimeout(seqTimer);
@@ -621,7 +741,7 @@ function refreshSavedSeqs() {
   const names = Object.keys(readSavedSeqs());
   const sel = document.getElementById('savedSeqs');
   sel.innerHTML = names.length
-    ? names.map(n => `<option value="${n.replace(/"/g, '&quot;')}">${n}</option>`).join('')
+    ? names.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('')
     : '<option value="">— Ninguna —</option>';
 }
 document.getElementById('saveSeqBtn').onclick = () => {
@@ -686,6 +806,679 @@ document.getElementById('importSeqFile').onchange = function() {
 document.getElementById('seqBpm').addEventListener('input', () => seqStatus());
 refreshSavedSeqs();
 renderSequence();
+
+// --- CONSOLIDACIÓN DINÁMICA: MODOS, ESTADO JSON Y PRESETS COMPLETOS ---
+const PRESET_STORAGE_KEY = 'laboratorio-presets-usuario-v1';
+const UI_STORAGE_KEY = 'laboratorio-ui-v1';
+const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+const canvasVisibility = new Map();
+let currentMode = 'create';
+let currentScope = 'all';
+let currentPresetId = 'piano-claro';
+let currentPresetName = 'Piano claro';
+let currentBinauralPrepared = false;
+let baselineState = null;
+let undoState = null;
+let applyingPreset = false;
+
+function cloneData(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, ch => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[ch]));
+}
+function storageGet(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch (e) {
+    return fallback;
+  }
+}
+function storageSet(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+}
+function clampNumber(value, min, max, fallback) {
+  const n = parseFloat(value);
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+}
+function makePreset(config) {
+  const visual = config.visuals || {};
+  return {
+    version: 1,
+    id: config.id,
+    name: config.name,
+    category: config.category,
+    description: config.description,
+    tuning: config.tuning || '440',
+    centerOctave: config.centerOctave ?? 4,
+    synth: {
+      wave: config.wave || 'triangle',
+      filterHz: config.filterHz ?? 3200,
+      adsr: {
+        a: config.adsr?.[0] ?? 0.02,
+        d: config.adsr?.[1] ?? 0.3,
+        s: config.adsr?.[2] ?? 0.4,
+        r: config.adsr?.[3] ?? 0.5
+      },
+      lfo: {
+        target: config.lfo?.[0] || 'none',
+        rateHz: config.lfo?.[1] ?? 4.5,
+        depth: config.lfo?.[2] ?? 15
+      }
+    },
+    binaural: {
+      enabled: false,
+      prepared: !!config.binauralPrepared,
+      baseHz: config.binaural?.[0] ?? 200,
+      beatHz: config.binaural?.[1] ?? 10,
+      microCents: config.binaural?.[2] ?? 0
+    },
+    visuals: {
+      cymaticMode: visual.mode || 'waves',
+      gain: visual.gain ?? 5,
+      layers: {
+        cymatic: true,
+        water: true,
+        kaleidoscope: false,
+        fractal: false,
+        labyrinth: true,
+        intervals: true,
+        ...(visual.layers || {})
+      },
+      kaleidoscopeSegments: visual.kaleidoscopeSegments ?? 8,
+      fractalDepth: visual.fractalDepth ?? 3,
+      scopeMode: visual.scopeMode || 'spectrum'
+    },
+    sequencer: {
+      bpm: config.bpm,
+      loop: config.loop !== false,
+      steps: cloneData(config.steps || [])
+    }
+  };
+}
+
+const BUILTIN_PRESETS = [
+  makePreset({
+    id: 'piano-claro', name: 'Piano claro', category: 'Crear',
+    description: 'Empieza a tocar o reproduce C–G–Am–F.',
+    wave: 'triangle', filterHz: 3200, adsr: [0.01, 0.35, 0.35, 0.5],
+    bpm: 88,
+    steps: [
+      { name: 'C', midis: [48, 52, 55], beats: 2 },
+      { name: 'G', midis: [47, 50, 55], beats: 2 },
+      { name: 'Am', midis: [45, 48, 52], beats: 2 },
+      { name: 'F', midis: [45, 48, 53], beats: 2 }
+    ]
+  }),
+  makePreset({
+    id: 'balada-emotiva', name: 'Balada emotiva', category: 'Crear',
+    description: 'Piano cálido con Am–F–C–G a 72 BPM.',
+    wave: 'triangle', filterHz: 2400, adsr: [0.03, 0.5, 0.45, 0.9],
+    lfo: ['amp', 0.25, 15], bpm: 72,
+    steps: [
+      { name: 'Am', midis: [45, 48, 52], beats: 4 },
+      { name: 'F', midis: [45, 48, 53], beats: 4 },
+      { name: 'C', midis: [48, 52, 55], beats: 4 },
+      { name: 'G', midis: [47, 50, 55], beats: 4 }
+    ]
+  }),
+  makePreset({
+    id: 'pop-luminoso', name: 'Pop luminoso', category: 'Crear',
+    description: 'Ataque corto y progresión alegre a 104 BPM.',
+    wave: 'triangle', filterHz: 5200, adsr: [0.005, 0.18, 0.3, 0.25],
+    visuals: { mode: 'nodal', gain: 6, layers: { kaleidoscope: true } },
+    bpm: 104,
+    steps: [
+      { name: 'C', midis: [48, 52, 55], beats: 2 },
+      { name: 'G', midis: [47, 50, 55], beats: 2 },
+      { name: 'Am', midis: [45, 48, 52], beats: 2 },
+      { name: 'F', midis: [45, 48, 53], beats: 2 }
+    ]
+  }),
+  makePreset({
+    id: 'lofi-nocturno', name: 'Lo-fi nocturno', category: 'Crear',
+    description: 'Acordes con séptima, filtro suave y leve desafinación.',
+    tuning: '432', wave: 'triangle', filterHz: 1500,
+    adsr: [0.02, 0.4, 0.4, 0.7], binaural: [200, 10, -6],
+    visuals: { mode: 'drops', gain: 4, layers: { kaleidoscope: true } },
+    bpm: 76,
+    steps: [
+      { name: 'Fmaj7', midis: [53, 57, 60, 64], beats: 4 },
+      { name: 'Em7', midis: [52, 55, 59, 62], beats: 4 },
+      { name: 'Dm7', midis: [50, 53, 57, 60], beats: 4 },
+      { name: 'Cmaj7', midis: [48, 52, 55, 59], beats: 4 }
+    ]
+  }),
+  makePreset({
+    id: 'ambiental-etereo', name: 'Ambiental etéreo', category: 'Crear',
+    description: 'Pad lento, fractalidad y acordes abiertos.',
+    wave: 'sawtooth', filterHz: 900, adsr: [0.6, 1.2, 0.8, 2.5],
+    lfo: ['filter', 0.4, 400],
+    visuals: { mode: 'waves', gain: 7, layers: { kaleidoscope: true, fractal: true }, fractalDepth: 4 },
+    bpm: 60,
+    steps: [
+      { name: 'Cmaj7', midis: [48, 52, 55, 59], beats: 6 },
+      { name: 'Am(add9)', midis: [45, 48, 52, 59], beats: 6 },
+      { name: 'Fmaj7', midis: [41, 45, 48, 52], beats: 6 },
+      { name: 'G(add9)', midis: [47, 50, 55, 57], beats: 6 }
+    ]
+  }),
+  makePreset({
+    id: 'meditacion-alfa', name: 'Meditación Alfa', category: 'Explorar',
+    description: 'Senoidal suave; pulso 200 + 10 Hz listo para audífonos.',
+    tuning: '432', wave: 'sine', filterHz: 1800,
+    adsr: [0.08, 0.8, 0.6, 1.8], binaural: [200, 10, 0], binauralPrepared: true,
+    visuals: { mode: 'waves', gain: 4 },
+    bpm: 60,
+    steps: [
+      { name: 'Cadd9', midis: [48, 52, 55, 62], beats: 6 },
+      { name: 'Am', midis: [45, 48, 52], beats: 6 },
+      { name: 'Fmaj7', midis: [41, 45, 48, 52], beats: 6 },
+      { name: 'G', midis: [47, 50, 55], beats: 6 }
+    ]
+  }),
+  makePreset({
+    id: 'theta-profundo', name: 'Theta profundo', category: 'Explorar',
+    description: 'Exploración lenta; pulso 150 + 6 Hz listo para audífonos.',
+    tuning: '432', wave: 'sine', filterHz: 1200,
+    adsr: [0.12, 1, 0.65, 2.5], binaural: [150, 6, 0], binauralPrepared: true,
+    visuals: { mode: 'nodal', gain: 3 },
+    bpm: 54,
+    steps: [
+      { name: 'Am', midis: [45, 48, 52], beats: 6 },
+      { name: 'Em', midis: [47, 52, 55], beats: 6 },
+      { name: 'F', midis: [45, 48, 53], beats: 6 },
+      { name: 'G', midis: [47, 50, 55], beats: 6 }
+    ]
+  }),
+  makePreset({
+    id: 'matriz-geometrica', name: 'Matriz geométrica', category: 'Explorar',
+    description: 'Afinación de matriz con cimática, laberinto e intervalos.',
+    tuning: 'matrix', wave: 'triangle', filterHz: 2600,
+    adsr: [0.02, 0.45, 0.45, 0.9],
+    visuals: {
+      mode: 'nodal', gain: 8, scopeMode: 'lissajous',
+      layers: { kaleidoscope: true, fractal: true }, kaleidoscopeSegments: 12, fractalDepth: 4
+    },
+    bpm: 66,
+    steps: [
+      { name: 'Fundamental 1:1', midis: [48], beats: 2 },
+      { name: 'Quinta 3:2', midis: [48, 55], beats: 2 },
+      { name: 'Octava 2:1', midis: [48, 60], beats: 2 },
+      { name: 'Tercera 5:4', midis: [48, 52], beats: 2 }
+    ]
+  })
+];
+
+function normalizePreset(input) {
+  const fallback = BUILTIN_PRESETS[0];
+  const source = input && typeof input === 'object' ? input : {};
+  const synth = source.synth || {};
+  const adsr = synth.adsr || {};
+  const lfo = synth.lfo || {};
+  const binaural = source.binaural || {};
+  const visuals = source.visuals || {};
+  const layers = visuals.layers || {};
+  const sequencer = source.sequencer || {};
+  const allowedTunings = ['440', '432', 'matrix'];
+  const allowedWaves = ['triangle', 'sine', 'sawtooth', 'square'];
+  const allowedLfo = ['none', 'pitch', 'filter', 'amp'];
+  const allowedCymatic = ['nodal', 'waves', 'drops'];
+  const allowedScope = ['spectrum', 'wave', 'lissajous'];
+  const steps = Array.isArray(sequencer.steps) ? sequencer.steps.slice(0, 128).map(step => {
+    const midis = Array.isArray(step?.midis)
+      ? step.midis.filter(m => Number.isInteger(m) && m >= 0 && m <= 120).slice(0, 24)
+      : [];
+    return {
+      name: String(step?.name || (midis.length ? midis.map(noteName).join(' ') : 'Silencio')).slice(0, 80),
+      midis,
+      beats: clampNumber(step?.beats, 0.25, 16, 2)
+    };
+  }) : cloneData(fallback.sequencer.steps);
+
+  return {
+    version: 1,
+    id: String(source.id || 'personalizado').slice(0, 80),
+    name: String(source.name || 'Configuración personalizada').slice(0, 80),
+    category: String(source.category || 'Personal').slice(0, 40),
+    description: String(source.description || '').slice(0, 180),
+    tuning: allowedTunings.includes(String(source.tuning)) ? String(source.tuning) : fallback.tuning,
+    centerOctave: Math.round(clampNumber(source.centerOctave, 0, 10, fallback.centerOctave)),
+    synth: {
+      wave: allowedWaves.includes(synth.wave) ? synth.wave : fallback.synth.wave,
+      filterHz: clampNumber(synth.filterHz, 100, 18000, fallback.synth.filterHz),
+      adsr: {
+        a: clampNumber(adsr.a, 0.005, 2, fallback.synth.adsr.a),
+        d: clampNumber(adsr.d, 0.05, 3, fallback.synth.adsr.d),
+        s: clampNumber(adsr.s, 0, 1, fallback.synth.adsr.s),
+        r: clampNumber(adsr.r, 0.05, 4, fallback.synth.adsr.r)
+      },
+      lfo: {
+        target: allowedLfo.includes(lfo.target) ? lfo.target : fallback.synth.lfo.target,
+        rateHz: clampNumber(lfo.rateHz, 0.1, 25, fallback.synth.lfo.rateHz),
+        depth: clampNumber(lfo.depth, 0, 500, fallback.synth.lfo.depth)
+      }
+    },
+    binaural: {
+      enabled: !!binaural.enabled,
+      prepared: !!binaural.prepared || !!binaural.enabled,
+      baseHz: clampNumber(binaural.baseHz, 40, 1000, fallback.binaural.baseHz),
+      beatHz: clampNumber(binaural.beatHz, 0, 60, fallback.binaural.beatHz),
+      microCents: clampNumber(binaural.microCents, -100, 100, fallback.binaural.microCents)
+    },
+    visuals: {
+      cymaticMode: allowedCymatic.includes(visuals.cymaticMode) ? visuals.cymaticMode : fallback.visuals.cymaticMode,
+      gain: clampNumber(visuals.gain, 1, 10, fallback.visuals.gain),
+      layers: {
+        cymatic: layers.cymatic !== false,
+        water: layers.water !== false,
+        kaleidoscope: !!layers.kaleidoscope,
+        fractal: !!layers.fractal,
+        labyrinth: layers.labyrinth !== false,
+        intervals: layers.intervals !== false
+      },
+      kaleidoscopeSegments: Math.round(clampNumber(visuals.kaleidoscopeSegments, 4, 16, fallback.visuals.kaleidoscopeSegments)),
+      fractalDepth: Math.round(clampNumber(visuals.fractalDepth, 1, 5, fallback.visuals.fractalDepth)),
+      scopeMode: allowedScope.includes(visuals.scopeMode) ? visuals.scopeMode : fallback.visuals.scopeMode
+    },
+    sequencer: {
+      bpm: clampNumber(sequencer.bpm, 30, 240, fallback.sequencer.bpm),
+      loop: sequencer.loop !== false,
+      steps
+    }
+  };
+}
+
+function captureState(meta = {}) {
+  const known = findPresetById(meta.id || currentPresetId);
+  return normalizePreset({
+    version: 1,
+    id: meta.id || currentPresetId,
+    name: meta.name || currentPresetName,
+    category: meta.category || known?.category || 'Personal',
+    description: meta.description || known?.description || '',
+    tuning: document.getElementById('tuningMode').value,
+    centerOctave: currentCenterOctave,
+    synth: {
+      wave: document.getElementById('waveType').value,
+      filterHz: parseFloat(document.getElementById('filterFreq').value),
+      adsr: {
+        a: parseFloat(document.getElementById('adsrA').value),
+        d: parseFloat(document.getElementById('adsrD').value),
+        s: parseFloat(document.getElementById('adsrS').value),
+        r: parseFloat(document.getElementById('adsrR').value)
+      },
+      lfo: {
+        target: document.getElementById('lfoTarget').value,
+        rateHz: parseFloat(document.getElementById('lfoRate').value),
+        depth: parseFloat(document.getElementById('lfoDepth').value)
+      }
+    },
+    binaural: {
+      enabled: !!binNodes,
+      prepared: currentBinauralPrepared || !!binNodes,
+      baseHz: parseFloat(document.getElementById('binBase').value),
+      beatHz: parseFloat(document.getElementById('binBeat').value),
+      microCents: parseFloat(document.getElementById('microCents').value)
+    },
+    visuals: {
+      cymaticMode: document.getElementById('cymaticMode').value,
+      gain: parseFloat(document.getElementById('cymaticGain').value),
+      layers: {
+        cymatic: document.getElementById('layerCymatic').checked,
+        water: document.getElementById('layerWater').checked,
+        kaleidoscope: document.getElementById('layerKaleido').checked,
+        fractal: document.getElementById('layerFractal').checked,
+        labyrinth: document.getElementById('layerLabyrinth').checked,
+        intervals: document.getElementById('layerIntervals').checked
+      },
+      kaleidoscopeSegments: parseFloat(document.getElementById('kaleidoSegments').value),
+      fractalDepth: parseFloat(document.getElementById('fractalDepth').value),
+      scopeMode: document.getElementById('scopeMode').value
+    },
+    sequencer: {
+      bpm: parseFloat(document.getElementById('seqBpm').value),
+      loop: isLooping,
+      steps: cloneData(sequence)
+    }
+  });
+}
+
+function setControlValue(id, value) {
+  document.getElementById(id).value = String(value);
+}
+function applySoundState(state) {
+  stopBinaural();
+  setControlValue('tuningMode', state.tuning);
+  setControlValue('waveType', state.synth.wave);
+  setControlValue('filterFreq', state.synth.filterHz);
+  setControlValue('adsrA', state.synth.adsr.a);
+  setControlValue('adsrD', state.synth.adsr.d);
+  setControlValue('adsrS', state.synth.adsr.s);
+  setControlValue('adsrR', state.synth.adsr.r);
+  setControlValue('lfoTarget', state.synth.lfo.target);
+  setControlValue('lfoRate', state.synth.lfo.rateHz);
+  setControlValue('lfoDepth', state.synth.lfo.depth);
+  setControlValue('binBase', state.binaural.baseHz);
+  setControlValue('binBeat', state.binaural.beatHz);
+  setControlValue('microCents', state.binaural.microCents);
+  currentBinauralPrepared = !!state.binaural.prepared || !!state.binaural.enabled;
+  currentCenterOctave = state.centerOctave;
+  scrollToOctave(state.centerOctave);
+}
+function applyVisualState(state) {
+  setControlValue('cymaticMode', state.visuals.cymaticMode);
+  setControlValue('cymaticGain', state.visuals.gain);
+  document.getElementById('layerCymatic').checked = state.visuals.layers.cymatic;
+  document.getElementById('layerWater').checked = state.visuals.layers.water;
+  document.getElementById('layerKaleido').checked = state.visuals.layers.kaleidoscope;
+  document.getElementById('layerFractal').checked = state.visuals.layers.fractal;
+  document.getElementById('layerLabyrinth').checked = state.visuals.layers.labyrinth;
+  document.getElementById('layerIntervals').checked = state.visuals.layers.intervals;
+  setControlValue('kaleidoSegments', state.visuals.kaleidoscopeSegments);
+  setControlValue('fractalDepth', state.visuals.fractalDepth);
+  setControlValue('scopeMode', state.visuals.scopeMode);
+}
+function applySequencerState(state) {
+  stopSequence();
+  sequence = cloneData(state.sequencer.steps);
+  isLooping = !!state.sequencer.loop;
+  setControlValue('seqBpm', state.sequencer.bpm);
+  document.getElementById('loopSeqBtn').textContent = `Bucle: ${isLooping ? 'Sí' : 'No'}`;
+  document.getElementById('seqName').value = state.name;
+  renderSequence();
+}
+function persistUiState() {
+  storageSet(UI_STORAGE_KEY, { mode: currentMode, scope: currentScope, presetId: currentPresetId });
+}
+function applyPreset(preset, scope = currentScope, options = {}) {
+  const state = normalizePreset(preset);
+  if (!options.skipUndo) {
+    undoState = captureState({ id: currentPresetId, name: currentPresetName });
+  }
+  applyingPreset = true;
+  try {
+    if (scope === 'all' || scope === 'sound') applySoundState(state);
+    if (scope === 'all' || scope === 'visual') applyVisualState(state);
+    if (scope === 'all') applySequencerState(state);
+  } finally {
+    applyingPreset = false;
+  }
+  currentPresetId = state.id;
+  currentPresetName = state.name;
+  baselineState = captureState({ id: state.id, name: state.name, category: state.category, description: state.description });
+  renderPresetCards();
+  updateUndoButton();
+  persistUiState();
+  updateDynamicStatus();
+}
+function comparableState(state) {
+  if (!state) return '';
+  const copy = cloneData(state);
+  delete copy.id;
+  delete copy.name;
+  delete copy.category;
+  delete copy.description;
+  copy.binaural.enabled = false;
+  return JSON.stringify(copy);
+}
+function isPresetModified() {
+  return !!baselineState && comparableState(captureState()) !== comparableState(baselineState);
+}
+function tuningLabel() {
+  const mode = document.getElementById('tuningMode').value;
+  if (mode === 'matrix') return 'Matriz C4 320 Hz';
+  return `A4 ${mode} Hz`;
+}
+function updateDynamicStatus() {
+  if (!window.__laboratorioConsolidationReady) return;
+  const status = document.getElementById('dynamicStatus');
+  const hint = document.getElementById('dynamicHint');
+  const modified = isPresetModified();
+  const bpm = parseFloat(document.getElementById('seqBpm').value) || 75;
+  const progression = sequence.length
+    ? sequence.slice(0, 6).map(step => step.name).join('–') + (sequence.length > 6 ? '…' : '')
+    : 'Sin secuencia';
+  const sounding = Array.from(activeNotes.keys()).sort((a, b) => a - b).map(noteName).join(' ');
+  status.textContent = `${currentPresetName}${modified ? ' · modificado' : ''} · ${tuningLabel()} · ${bpm} BPM · ${progression}` +
+    (sounding ? ` · Sonando: ${sounding}` : '');
+  document.getElementById('presetModifiedBadge').hidden = !modified;
+
+  if (binNodes) {
+    hint.textContent = 'Pulso binaural activo. Detenlo desde Laboratorio si quieres silencio total.';
+  } else if (currentBinauralPrepared) {
+    hint.textContent = 'El pulso binaural está preparado, no encendido. Actívalo solo con audífonos desde Laboratorio.';
+  } else if (modified) {
+    hint.textContent = 'Cambiaste la configuración. Puedes guardarla como tuya en «Mis configuraciones».';
+  } else if (sequence.length) {
+    hint.textContent = currentMode === 'create'
+      ? 'Pulsa Reproducir en la secuencia o toca el piano encima de la progresión.'
+      : 'Toca el piano y observa cómo responden las capas visuales.';
+  } else {
+    hint.textContent = 'Elige una configuración lista o toca el piano para empezar.';
+  }
+}
+function notifyStateChanged() {
+  if (!window.__laboratorioConsolidationReady || applyingPreset) return;
+  updateDynamicStatus();
+}
+function updateUndoButton() {
+  document.getElementById('undoPresetBtn').disabled = !undoState;
+}
+function renderPresetCards() {
+  const grid = document.getElementById('presetGrid');
+  grid.innerHTML = BUILTIN_PRESETS.map(preset => `
+    <button type="button" class="preset-card${preset.id === currentPresetId ? ' active' : ''}"
+      data-preset-id="${escapeHtml(preset.id)}" aria-pressed="${preset.id === currentPresetId}">
+      <span class="preset-category">${escapeHtml(preset.category)} · ${preset.sequencer.bpm} BPM</span>
+      <strong>${escapeHtml(preset.name)}</strong>
+      <span>${escapeHtml(preset.description)}</span>
+    </button>`).join('');
+}
+function readUserPresets() {
+  const data = storageGet(PRESET_STORAGE_KEY, {});
+  return data && typeof data === 'object' && !Array.isArray(data) ? data : {};
+}
+function writeUserPresets(presets) {
+  storageSet(PRESET_STORAGE_KEY, presets);
+}
+function findPresetById(id) {
+  return BUILTIN_PRESETS.find(preset => preset.id === id) || readUserPresets()[id] || null;
+}
+function refreshUserPresets(selectedId = '') {
+  const presets = readUserPresets();
+  const select = document.getElementById('userPresetSelect');
+  const entries = Object.values(presets).sort((a, b) => String(a.name).localeCompare(String(b.name), 'es'));
+  select.innerHTML = entries.length
+    ? entries.map(preset => `<option value="${escapeHtml(preset.id)}">${escapeHtml(preset.name)}</option>`).join('')
+    : '<option value="">— Ninguna guardada —</option>';
+  if (selectedId && presets[selectedId]) select.value = selectedId;
+}
+function slugifyPresetName(name) {
+  const slug = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+  return slug || 'mi-configuracion';
+}
+function saveCurrentUserPreset() {
+  const input = document.getElementById('userPresetName');
+  const name = input.value.trim() || `${currentPresetName} (mío)`;
+  let id = slugifyPresetName(name);
+  if (BUILTIN_PRESETS.some(preset => preset.id === id)) id = `${id}-mio`;
+  const state = captureState({ id, name, category: 'Personal', description: 'Configuración guardada por el usuario.' });
+  const presets = readUserPresets();
+  presets[id] = state;
+  writeUserPresets(presets);
+  refreshUserPresets(id);
+  currentPresetId = id;
+  currentPresetName = name;
+  baselineState = captureState({ id, name, category: 'Personal' });
+  input.value = name;
+  renderPresetCards();
+  persistUiState();
+  updateDynamicStatus();
+  document.getElementById('dynamicHint').textContent = `Configuración «${name}» guardada en este navegador.`;
+}
+function downloadJson(filename, data) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function setMode(mode) {
+  if (!['create', 'explore', 'lab'].includes(mode)) mode = 'create';
+  currentMode = mode;
+  document.body.dataset.mode = mode;
+  document.querySelectorAll('[data-mode-button]').forEach(button => {
+    const active = button.dataset.modeButton === mode;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-pressed', String(active));
+  });
+  const openByMode = {
+    create: { sound: false, binaural: false, cymatic: false, analyzer: false, sequence: true, geometry: false },
+    explore: { sound: false, binaural: false, cymatic: true, analyzer: true, sequence: false, geometry: true },
+    lab: { sound: true, binaural: true, cymatic: true, analyzer: true, sequence: true, geometry: true }
+  };
+  document.querySelectorAll('.card[data-modes]').forEach(card => {
+    const modes = card.dataset.modes.split(' ');
+    card.hidden = !modes.includes(mode);
+    if (!card.hidden && card.tagName === 'DETAILS') {
+      card.open = !!openByMode[mode][card.dataset.card];
+    }
+  });
+  persistUiState();
+  updateDynamicStatus();
+}
+function setScope(scope) {
+  if (!['all', 'sound', 'visual'].includes(scope)) scope = 'all';
+  currentScope = scope;
+  document.querySelectorAll('[data-scope-button]').forEach(button => {
+    const active = button.dataset.scopeButton === scope;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-pressed', String(active));
+  });
+  persistUiState();
+}
+function isCanvasVisible(canvas) {
+  if (!canvas || document.hidden) return false;
+  return canvasVisibility.get(canvas) !== false;
+}
+function initCanvasVisibility() {
+  const canvases = ['cymaticCanvas', 'scopeCanvas', 'geoCanvas']
+    .map(id => document.getElementById(id)).filter(Boolean);
+  canvases.forEach(canvas => canvasVisibility.set(canvas, true));
+  if (!('IntersectionObserver' in window)) return;
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(entry => canvasVisibility.set(entry.target, entry.isIntersecting));
+  }, { rootMargin: '120px' });
+  canvases.forEach(canvas => observer.observe(canvas));
+}
+
+document.querySelectorAll('[data-mode-button]').forEach(button => {
+  button.addEventListener('click', () => setMode(button.dataset.modeButton));
+});
+document.querySelectorAll('[data-scope-button]').forEach(button => {
+  button.addEventListener('click', () => setScope(button.dataset.scopeButton));
+});
+document.getElementById('presetGrid').addEventListener('click', event => {
+  const card = event.target.closest('[data-preset-id]');
+  if (!card) return;
+  const preset = findPresetById(card.dataset.presetId);
+  if (preset) applyPreset(preset, currentScope);
+});
+document.getElementById('undoPresetBtn').addEventListener('click', () => {
+  if (!undoState) return;
+  const state = undoState;
+  undoState = null;
+  applyPreset(state, 'all', { skipUndo: true });
+  updateUndoButton();
+  document.getElementById('dynamicHint').textContent = 'Se restauró la configuración anterior.';
+});
+document.getElementById('saveUserPresetBtn').addEventListener('click', saveCurrentUserPreset);
+document.getElementById('applyUserPresetBtn').addEventListener('click', () => {
+  const id = document.getElementById('userPresetSelect').value;
+  const preset = readUserPresets()[id];
+  if (preset) applyPreset(preset, currentScope);
+});
+document.getElementById('renameUserPresetBtn').addEventListener('click', () => {
+  const id = document.getElementById('userPresetSelect').value;
+  const name = document.getElementById('userPresetName').value.trim();
+  const presets = readUserPresets();
+  if (!presets[id] || !name) return;
+  presets[id] = normalizePreset({ ...presets[id], name });
+  writeUserPresets(presets);
+  refreshUserPresets(id);
+  if (currentPresetId === id) {
+    currentPresetName = name;
+    baselineState = captureState({ id, name, category: 'Personal' });
+  }
+  updateDynamicStatus();
+});
+document.getElementById('deleteUserPresetBtn').addEventListener('click', () => {
+  const id = document.getElementById('userPresetSelect').value;
+  const presets = readUserPresets();
+  if (!presets[id]) return;
+  delete presets[id];
+  writeUserPresets(presets);
+  refreshUserPresets();
+  document.getElementById('dynamicHint').textContent = 'Configuración guardada borrada.';
+});
+document.getElementById('exportUserPresetBtn').addEventListener('click', () => {
+  const name = document.getElementById('userPresetName').value.trim() || currentPresetName;
+  const state = captureState({ id: slugifyPresetName(name), name, category: 'Personal' });
+  downloadJson(`${slugifyPresetName(name)}.json`, state);
+});
+document.getElementById('importUserPresetFile').addEventListener('change', function() {
+  const file = this.files && this.files[0];
+  if (!file) return;
+  file.text().then(text => {
+    const imported = normalizePreset(JSON.parse(text));
+    if (BUILTIN_PRESETS.some(preset => preset.id === imported.id)) imported.id = `${imported.id}-importado`;
+    const presets = readUserPresets();
+    presets[imported.id] = imported;
+    writeUserPresets(presets);
+    refreshUserPresets(imported.id);
+    applyPreset(imported, 'all');
+  }).catch(() => {
+    document.getElementById('dynamicHint').textContent = 'Ese archivo no es una configuración JSON válida.';
+  });
+  this.value = '';
+});
+document.getElementById('gammaPresetBtn').addEventListener('click', () => {
+  setControlValue('binBase', 250);
+  setControlValue('binBeat', 40);
+  setControlValue('waveType', 'sine');
+  currentBinauralPrepared = true;
+  updateDynamicStatus();
+  document.getElementById('dynamicHint').textContent = 'Gamma 40 Hz quedó preparado, no encendido. Actívalo solo con audífonos y volumen bajo.';
+});
+document.addEventListener('input', event => {
+  if (applyingPreset) return;
+  if (event.target.id === 'binBase' || event.target.id === 'binBeat') currentBinauralPrepared = true;
+  notifyStateChanged();
+});
+document.addEventListener('change', event => {
+  if (applyingPreset) return;
+  if (event.target.id === 'binBase' || event.target.id === 'binBeat') currentBinauralPrepared = true;
+  notifyStateChanged();
+});
+
+initCanvasVisibility();
+renderPresetCards();
+refreshUserPresets();
+const savedUi = storageGet(UI_STORAGE_KEY, {});
+setScope(savedUi.scope || 'all');
+window.__laboratorioConsolidationReady = true;
+setMode(savedUi.mode || 'create');
+applyPreset(findPresetById(savedUi.presetId) || BUILTIN_PRESETS[0], 'all', { skipUndo: true });
+updateUndoButton();
+updateDynamicStatus();
+
 
 const cymCanvas = document.getElementById('cymaticCanvas');
 const cymCtx = cymCanvas.getContext('2d');
@@ -869,10 +1662,14 @@ function drawGeometry() {
 
 function renderVisuals() {
   requestAnimationFrame(renderVisuals);
-  phase += 0.04;
+  if (document.hidden) return;
+  phase += reducedMotionQuery.matches ? (activeNotes.size ? 0.005 : 0) : 0.04;
   const w = cymCanvas.width, h = cymCanvas.height;
-  cymCtx.fillStyle = '#06090f';
-  cymCtx.fillRect(0, 0, w, h);
+  const cymVisible = isCanvasVisible(cymCanvas);
+  if (cymVisible) {
+    cymCtx.fillStyle = '#06090f';
+    cymCtx.fillRect(0, 0, w, h);
+  }
   const mode = document.getElementById('cymaticMode').value;
   const gain = parseFloat(document.getElementById('cymaticGain').value);
   const notes = Array.from(activeNotes.values());
@@ -887,6 +1684,8 @@ function renderVisuals() {
   // Notas activas o, en reposo, una frecuencia suave de fondo para que las capas se vean
   const sources = notes.length ? notes : [{ freq: 261.63, idle: true }];
   const hueOf = n => (n.freq * 0.7) % 360;
+  const shouldDrawCymatic = cymVisible && Object.values(layers).some(Boolean);
+  if (shouldDrawCymatic) {
 
   // Capa: ondas de agua (anillos que se expanden e interfieren)
   if (layers.water) {
@@ -975,10 +1774,12 @@ function renderVisuals() {
     });
   }
 
-  // --- Tarjeta 6: laberinto de chakras, intervalos y homúnculo ---
-  drawGeometry();
+  }
 
-  if (!analyserL) return;
+  // --- Tarjeta 6: laberinto de chakras e intervalos ---
+  if (isCanvasVisible(document.getElementById('geoCanvas'))) drawGeometry();
+
+  if (!analyserL || !isCanvasVisible(scopeCanvas)) return;
   const sw = scopeCanvas.width, sh = scopeCanvas.height;
   scopeCtx.fillStyle = '#06090f';
   scopeCtx.fillRect(0, 0, sw, sh);
@@ -1016,7 +1817,10 @@ function renderVisuals() {
     document.getElementById('telPeak').textContent = `${peakHz.toFixed(1)} Hz`;
     document.getElementById('telCentroid').textContent = `${centroid.toFixed(1)} Hz`;
     document.getElementById('telWave').textContent = `${nm} nm`;
-    if (peakHz > 20) telemetryLog.push({ t: new Date().toISOString(), peakHz: peakHz.toFixed(2), centroid: centroid.toFixed(2) });
+    if (peakHz > 20) {
+      telemetryLog.push({ t: new Date().toISOString(), peakHz: peakHz.toFixed(2), centroid: centroid.toFixed(2) });
+      if (telemetryLog.length > 5000) telemetryLog.splice(0, telemetryLog.length - 5000);
+    }
   } else {
     const waveData = new Float32Array(analyserL.fftSize);
     analyserL.getFloatTimeDomainData(waveData);
