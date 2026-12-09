@@ -456,7 +456,9 @@
       <button id="orchAdjustBtn" type="button" class="primary">Autoajustar</button>
       <button id="orchPlayBtn" type="button">▶ Reproducir arreglo</button>
       <button id="orchStopBtn" type="button">■ Detener</button>
+      <button id="orchCalibrateBtn" type="button">Calibrar</button>
     </div>
+    <div class="seq-status" id="orchCalibStatus">Calibrado a A4 = 440 Hz</div>
     <div class="seq-status" id="orchStatus">Elige instrumentos y sección: el autoajuste reparte melodía, armonía, bajo, pad y percusión, fija el tempo y carga la progresión en la secuencia.</div>
   </details>
 
@@ -902,34 +904,94 @@ const ORCH_SECTIONS = {
   coro:   { label: 'Coro',   bpm: 88,  dyn: 0.85 },
   climax: { label: 'Clímax', bpm: 104, dyn: 1.0 }
 };
-// [id, nombre, grupo, rol, onda, filtroHz, ataque, liberación, vibratoHz, ruido, cambioOctava]
+// [id, nombre, grupo, rol, onda, filtroHz, ataque, liberación, vibratoHz, ruido]
 const ORCH_CATALOG = [
-  ['violin','Violín','Cuerdas','melodia','sawtooth',3200,0.08,0.35,5.5,0,0],
-  ['viola','Viola','Cuerdas','armonia','sawtooth',2400,0.1,0.4,5,0,0],
-  ['violonchelo','Violonchelo','Cuerdas','bajo','sawtooth',1600,0.12,0.5,4.5,0,0],
-  ['contrabajo','Contrabajo','Cuerdas','bajo','triangle',700,0.06,0.6,0,0,-12],
-  ['arpa','Arpa','Cuerdas','armonia','triangle',4200,0.005,1.4,0,0,0],
-  ['flauta','Flauta','Maderas','melodia','sine',3600,0.05,0.3,5,0.05,0],
-  ['oboe','Oboe','Maderas','melodia','square',1800,0.04,0.25,5.5,0,0],
-  ['clarinete','Clarinete','Maderas','armonia','square',1200,0.06,0.35,4,0,0],
-  ['fagot','Fagot','Maderas','bajo','sawtooth',900,0.07,0.4,4,0,0],
-  ['trompa','Trompa','Metales','pad','sawtooth',1100,0.15,0.6,0,0,0],
-  ['trompeta','Trompeta','Metales','melodia','sawtooth',2800,0.03,0.3,5,0,0],
-  ['trombon','Trombón','Metales','armonia','sawtooth',1500,0.08,0.45,0,0,0],
-  ['tuba','Tuba','Metales','bajo','triangle',600,0.08,0.6,0,0,-12],
-  ['timbales','Timbales','Percusión','percusion','sine',500,0.002,0.8,0,0.1,0],
-  ['percusion','Percusión','Percusión','percusion','sine',6000,0.001,0.25,0,1,0],
-  ['guitarra-clasica','Guitarra clásica','Guitarras','armonia','triangle',2200,0.004,1.1,0,0.03,0],
-  ['guitarra-acustica','Guitarra acústica','Guitarras','armonia','triangle',3400,0.003,0.9,0,0.06,0],
-  ['guitarra-electrica','Guitarra eléctrica','Guitarras','melodia','sawtooth',2600,0.01,0.7,5,0.02,0],
-  ['cuenco','Cuenco tibetano','Otros','pad','sine',2400,0.01,4,0,0,0],
-  ['diapason','Diapasón','Otros','pad','sine',2000,0.01,3,0,0,0],
-  ['flautin','Flautín','Otros','melodia','sine',5200,0.03,0.25,5.5,0.04,12],
-  ['bansuri','Bansuri','Otros','melodia','sine',2400,0.09,0.5,4.5,0.12,0],
-  ['flauta-irlandesa','Flauta irlandesa','Otros','melodia','triangle',3000,0.04,0.3,6,0.08,0],
-  ['gaita','Gaita','Otros','pad','sawtooth',2000,0.06,0.4,0,0.05,0]
+  ['violin','Violín','Cuerdas','melodia','sawtooth',3200,0.08,0.35,5.5,0],
+  ['viola','Viola','Cuerdas','armonia','sawtooth',2400,0.1,0.4,5,0],
+  ['violonchelo','Violonchelo','Cuerdas','bajo','sawtooth',1600,0.12,0.5,4.5,0],
+  ['contrabajo','Contrabajo','Cuerdas','bajo','triangle',700,0.06,0.6,0,0],
+  ['arpa','Arpa','Cuerdas','armonia','triangle',4200,0.005,1.4,0,0],
+  ['flauta','Flauta','Maderas','melodia','sine',3600,0.05,0.3,5,0.05],
+  ['oboe','Oboe','Maderas','melodia','square',1800,0.04,0.25,5.5,0],
+  ['clarinete','Clarinete','Maderas','armonia','square',1200,0.06,0.35,4,0],
+  ['fagot','Fagot','Maderas','bajo','sawtooth',900,0.07,0.4,4,0],
+  ['trompa','Trompa','Metales','pad','sawtooth',1100,0.15,0.6,0,0],
+  ['trompeta','Trompeta','Metales','melodia','sawtooth',2800,0.03,0.3,5,0],
+  ['trombon','Trombón','Metales','armonia','sawtooth',1500,0.08,0.45,0,0],
+  ['tuba','Tuba','Metales','bajo','triangle',600,0.08,0.6,0,0],
+  ['timbales','Timbales','Percusión','percusion','sine',500,0.002,0.8,0,0.1],
+  ['percusion','Percusión','Percusión','percusion','sine',6000,0.001,0.25,0,1],
+  ['guitarra-clasica','Guitarra clásica','Guitarras','armonia','triangle',2200,0.004,1.1,0,0.03],
+  ['guitarra-acustica','Guitarra acústica','Guitarras','armonia','triangle',3400,0.003,0.9,0,0.06],
+  ['guitarra-electrica','Guitarra eléctrica','Guitarras','melodia','sawtooth',2600,0.01,0.7,5,0.02],
+  ['cuenco','Cuenco tibetano','Otros','pad','sine',2400,0.01,4,0,0],
+  ['diapason','Diapasón','Otros','pad','sine',2000,0.01,3,0,0],
+  ['flautin','Flautín','Otros','melodia','sine',5200,0.03,0.25,5.5,0.04],
+  ['bansuri','Bansuri','Otros','melodia','sine',2400,0.09,0.5,4.5,0.12],
+  ['flauta-irlandesa','Flauta irlandesa','Otros','melodia','triangle',3000,0.04,0.3,6,0.08],
+  ['gaita','Gaita','Otros','pad','sawtooth',2000,0.06,0.4,0,0.05]
 ].map(a => ({ id:a[0], name:a[1], group:a[2], role:a[3], wave:a[4], filter:a[5],
-  attack:a[6], release:a[7], vibrato:a[8], noise:a[9], octaveShift:a[10] }));
+  attack:a[6], release:a[7], vibrato:a[8], noise:a[9] }));
+// CALIBRACION-INICIO
+// Tabla de calibración por instrumento. Índices de nota del Laboratorio: C0=0, A4=57
+// (MIDI estándar = índice + 12). range = tesitura útil SONORA [grave, aguda];
+// transpose = semitonos que el instrumento suena respecto a lo escrito
+// (clarinete/trompeta en Si♭: -2; trompa en Fa: -7; flautín: +12) y se compensa
+// para que suene la nota del arreglo; cents = corrección fina (máx ±6);
+// gainCal = ganancia calibrada para igualar sonoridad percibida por familia.
+const ORCH_CALIBRATION = {
+  'violin':            { range:[43,88], transpose:0,  cents:0,  gainCal:1.00 },
+  'viola':             { range:[36,79], transpose:0,  cents:0,  gainCal:0.95 },
+  'violonchelo':       { range:[24,72], transpose:0,  cents:0,  gainCal:1.00 },
+  'contrabajo':        { range:[16,48], transpose:0,  cents:0,  gainCal:0.90 },
+  'arpa':              { range:[24,84], transpose:0,  cents:0,  gainCal:0.85 },
+  'flauta':            { range:[48,84], transpose:0,  cents:0,  gainCal:0.80 },
+  'oboe':              { range:[46,81], transpose:0,  cents:+2, gainCal:0.70 },
+  'clarinete':         { range:[38,82], transpose:-2, cents:+1, gainCal:0.75 },
+  'fagot':             { range:[22,64], transpose:0,  cents:0,  gainCal:0.85 },
+  'trompa':            { range:[29,65], transpose:-7, cents:-2, gainCal:0.65 },
+  'trompeta':          { range:[42,72], transpose:-2, cents:+2, gainCal:0.55 },
+  'trombon':           { range:[28,65], transpose:0,  cents:0,  gainCal:0.65 },
+  'tuba':              { range:[14,53], transpose:0,  cents:0,  gainCal:0.70 },
+  'timbales':          { range:[26,45], transpose:0,  cents:0,  gainCal:0.80 },
+  'percusion':         { range:[24,72], transpose:0,  cents:0,  gainCal:0.60 },
+  'guitarra-clasica':  { range:[28,71], transpose:0,  cents:0,  gainCal:0.90 },
+  'guitarra-acustica': { range:[28,76], transpose:0,  cents:0,  gainCal:0.90 },
+  'guitarra-electrica':{ range:[28,76], transpose:0,  cents:0,  gainCal:0.70 },
+  'cuenco':            { range:[36,72], transpose:0,  cents:0,  gainCal:0.70 },
+  'diapason':          { range:[45,69], transpose:0,  cents:0,  gainCal:0.50 },
+  'flautin':           { range:[60,96], transpose:+12,cents:+3, gainCal:0.45 },
+  'bansuri':           { range:[47,74], transpose:0,  cents:-3, gainCal:0.80 },
+  'flauta-irlandesa':  { range:[50,74], transpose:0,  cents:+2, gainCal:0.75 },
+  'gaita':             { range:[45,69], transpose:0,  cents:+4, gainCal:0.50 }
+};
+ORCH_CATALOG.forEach(inst => Object.assign(inst, ORCH_CALIBRATION[inst.id]));
+// Referencia única: A4 según la afinación activa del Laboratorio.
+function orchReferenceA4(mode) {
+  if (mode === '432') return 432;
+  if (mode === 'matrix') return 20 * Math.pow(2, 57 / 12); // 538.17 Hz
+  return 440;
+}
+// f = A4 * 2^((midi-69)/12) en MIDI estándar; aquí índice = midi - 12 (A4 = 57).
+function orchFreqFor(inst, soundingIdx, a4Ref, microCents) {
+  const cents = (inst ? inst.cents : 0) + (microCents || 0);
+  return a4Ref * Math.pow(2, (soundingIdx - 57) / 12) * Math.pow(2, cents / 1200);
+}
+function orchWrittenIdx(inst, soundingIdx) { return soundingIdx - inst.transpose; }
+function orchSoundingIdx(inst, writtenIdx) { return writtenIdx + inst.transpose; }
+// Desplaza por octava hasta entrar en la tesitura, conservando la clase de altura.
+function orchFitRange(inst, idx) {
+  let n = idx, guard = 0;
+  while (n < inst.range[0] && guard++ < 12) n += 12;
+  while (n > inst.range[1] && guard++ < 24) n -= 12;
+  return Math.max(inst.range[0], Math.min(inst.range[1], n));
+}
+// Nota de referencia: el La más cercano a A4 dentro de la tesitura.
+function orchReferenceIdx(inst) {
+  const candidates = [33, 45, 57, 69, 81].filter(n => n >= inst.range[0] && n <= inst.range[1]);
+  return candidates.sort((a, b) => Math.abs(a - 57) - Math.abs(b - 57))[0];
+}
+// CALIBRACION-FIN
 const ORCH_ROLE_VOL = { melodia:0.5, armonia:0.32, bajo:0.42, pad:0.26, percusion:0.4 };
 const ORCH_ROLE_OCT = { melodia:4, armonia:4, bajo:2, pad:3, percusion:2 };
 const ORCH_CHORDS = [
@@ -941,26 +1003,79 @@ const ORCH_CHORDS = [
 const ORCH_SCALE = [7,9,11,12,14,16,18,19]; // Sol mayor, desde G4=55
 let orchSection = 'coro';
 let orchGain = null, orchEndTimer = null;
+let orchCalibrating = false, orchCalibTimers = [];
 
 function orchComputeArrangement(section, ids) {
   const cfg = ORCH_SECTIONS[section] || ORCH_SECTIONS.coro;
   const chosen = ORCH_CATALOG.filter(i => ids.includes(i.id));
   const byRole = {};
   chosen.forEach(i => { (byRole[i.role] = byRole[i.role] || []).push(i); });
+  const melodyPat = {
+    intro:  [[4,3],[2,1],[3,2],[1,0]],
+    coro:   [[4,5,4,2],[2,3,4,3],[3,4,5,4],[2,1,2,0]],
+    climax: [[4,5,6,5,4,5,6,7],[5,4,3,4,5,4,3,2],[3,4,5,6,5,4,3,4],[2,3,4,5,4,3,2,0]]
+  }[section] || [[4,5,4,2],[2,3,4,3],[3,4,5,4],[2,1,2,0]];
   const assignments = chosen.map(inst => {
     const peers = byRole[inst.role];
-    const idx = peers.indexOf(inst);
-    const volume = +(ORCH_ROLE_VOL[inst.role] * cfg.dyn / Math.sqrt(peers.length)).toFixed(3);
-    const pan = peers.length > 1 ? +(-0.6 + 1.2 * idx / (peers.length - 1)).toFixed(2) : 0;
-    return { id:inst.id, name:inst.name, role:inst.role,
-      octave: ORCH_ROLE_OCT[inst.role] + inst.octaveShift / 12, volume, pan };
+    const peerIdx = peers.indexOf(inst);
+    const rawVolume = ORCH_ROLE_VOL[inst.role] * cfg.dyn * inst.gainCal / Math.sqrt(peers.length);
+    const pan = peers.length > 1 ? +(-0.6 + 1.2 * peerIdx / (peers.length - 1)).toFixed(2) : 0;
+    const events = [];
+    const push = (bar, beat, durBeats, idx, volScale) => events.push({
+      bar, beat, durBeats, volScale: volScale || 1,
+      midi: orchFitRange(inst, idx), writtenMidi: orchWrittenIdx(inst, orchFitRange(inst, idx))
+    });
+    ORCH_CHORDS.forEach((ch, bar) => {
+      const rootMidi = 43 + ch.root;
+      if (inst.role === 'melodia') {
+        const pat = melodyPat[bar], stepDur = 4 / pat.length;
+        pat.forEach((deg, i) => push(bar, i * stepDur, stepDur * 0.95,
+          48 + ORCH_SCALE[deg] + (peerIdx % 2 ? -12 : 0)));
+      } else if (inst.role === 'armonia') {
+        if (['arpa','guitarra-clasica','guitarra-acustica'].includes(inst.id)) {
+          for (let i = 0; i < 4; i++)
+            push(bar, i, 1.6, rootMidi + ch.tones[(i + peerIdx) % ch.tones.length]);
+        } else {
+          [0, 2].forEach((k, i) => push(bar, i * 2, 1.9,
+            rootMidi + ch.tones[(k + peerIdx) % ch.tones.length]));
+        }
+      } else if (inst.role === 'bajo') {
+        (section === 'climax' ? [0,1,2,3] : [0,2]).forEach((b, i) =>
+          push(bar, b, 0.9, rootMidi - 12 + (i % 2 ? 7 : 0)));
+      } else if (inst.role === 'pad') {
+        push(bar, 0, 4, rootMidi);
+        push(bar, 0, 4, rootMidi + 7, 0.7);
+        if (inst.id === 'gaita') push(bar, 0, 4, 45, 0.8); // bordón en La3 calibrado
+      } else if (inst.role === 'percusion') {
+        const hits = section === 'intro' ? [0] : section === 'coro' ? [0,2] : [0,1,2,3];
+        hits.forEach(b => push(bar, b, 0.5, rootMidi - 12));
+        if (section === 'climax' && inst.id === 'percusion')
+          [0.5,1.5,2.5,3.5].forEach(b => push(bar, b, 0.3, rootMidi, 0.6));
+      }
+    });
+    return { id:inst.id, name:inst.name, role:inst.role, rawVolume, volume: rawVolume, pan,
+      range: inst.range, transpose: inst.transpose, cents: inst.cents, gainCal: inst.gainCal,
+      referenceMidi: orchReferenceIdx(inst), events };
   });
+  // Normalización: pico teórico (suma simultánea máxima) limitado a 0.80.
+  const peak = assignments.reduce((sum, a) => {
+    const simultaneous = a.events.reduce((m, e) => {
+      const same = a.events.filter(x => x.bar === e.bar && x.beat === e.beat)
+        .reduce((t, x) => t + x.volScale, 0);
+      return Math.max(m, same);
+    }, 0);
+    return sum + a.rawVolume * simultaneous;
+  }, 0);
+  const normFactor = peak > 0 ? Math.min(1, 0.80 / peak) : 1;
+  assignments.forEach(a => { a.volume = +(a.rawVolume * normFactor).toFixed(4); });
   const steps = ORCH_CHORDS.map(ch => ({
     name: cfg.label + ' · ' + ch.name,
     midis: ch.tones.map(t => 43 + ch.root + t).filter(m => m <= 120),
     beats: 4
   }));
-  return { section, label: cfg.label, bpm: cfg.bpm, dyn: cfg.dyn, assignments, steps };
+  return { section, label: cfg.label, bpm: cfg.bpm, dyn: cfg.dyn, assignments, steps,
+    peakBeforeNorm: +peak.toFixed(4), normFactor: +normFactor.toFixed(4),
+    peakAfterNorm: +(peak * normFactor).toFixed(4) };
 }
 function orchSelectedIds() {
   return Array.from(document.querySelectorAll('[data-orch-inst]:checked')).map(el => el.dataset.orchInst);
@@ -976,6 +1091,7 @@ function orchAutoAdjust() {
   sequence = arr.steps;
   document.getElementById('seqBpm').value = arr.bpm;
   renderSequence();
+  orchUpdateCalibStatus();
   const roles = {};
   arr.assignments.forEach(a => { (roles[a.role] = roles[a.role] || []).push(a.name); });
   const roleNames = { melodia:'Melodía', armonia:'Armonía', bajo:'Bajo', pad:'Pad', percusion:'Percusión' };
@@ -984,14 +1100,37 @@ function orchAutoAdjust() {
     '. Progresión Gmaj9–Em9–Cmaj9–D9 cargada en la secuencia.';
   return arr;
 }
+function orchCalibStop() {
+  orchCalibTimers.forEach(t => clearTimeout(t));
+  orchCalibTimers = [];
+  if (orchCalibrating) {
+    orchCalibrating = false;
+    document.getElementById('orchCalibrateBtn').textContent = 'Calibrar';
+    orchUpdateCalibStatus();
+  }
+}
 function orchStop() {
+  orchCalibStop();
   clearTimeout(orchEndTimer);
   if (orchGain) { try { orchGain.disconnect(); } catch (e) {} orchGain = null; }
   document.getElementById('orchPlayBtn').textContent = '▶ Reproducir arreglo';
 }
 let orchNoiseBuffer = null;
-function orchNote(inst, midi, start, dur, vol, pan) {
-  const freq = getFreq(Math.max(0, Math.min(120, midi + inst.octaveShift)));
+function orchActiveA4() {
+  return orchReferenceA4(document.getElementById('tuningMode').value);
+}
+function orchCalibStatusText() {
+  const a4 = orchActiveA4();
+  return 'Calibrado a A4 = ' + (Number.isInteger(a4) ? a4 : a4.toFixed(2)) + ' Hz';
+}
+function orchUpdateCalibStatus() {
+  const el = document.getElementById('orchCalibStatus');
+  if (el && !orchCalibrating) el.textContent = orchCalibStatusText();
+}
+function orchNote(inst, midi, start, dur, vol, pan, opts) {
+  const sounding = orchSoundingIdx(inst, orchWrittenIdx(inst, orchFitRange(inst, midi)));
+  const micro = parseFloat(document.getElementById('microCents').value) || 0;
+  const freq = orchFreqFor(inst, sounding, orchActiveA4(), micro);
   const out = ctx.createGain(); out.gain.value = vol;
   const panner = ctx.createStereoPanner(); panner.pan.value = pan;
   const filter = ctx.createBiquadFilter();
@@ -1013,7 +1152,7 @@ function orchNote(inst, midi, start, dur, vol, pan) {
       env.gain.setValueAtTime(peak * 0.85, Math.max(start + inst.attack, start + dur - 0.05));
       env.gain.exponentialRampToValueAtTime(0.0001, start + dur + inst.release);
     }
-    if (inst.vibrato) {
+    if (inst.vibrato && !(opts && opts.pure)) {
       const lfo = ctx.createOscillator(), lfoGain = ctx.createGain();
       lfo.frequency.value = inst.vibrato;
       lfoGain.gain.value = freq * 0.006;
@@ -1023,7 +1162,7 @@ function orchNote(inst, midi, start, dur, vol, pan) {
     osc.connect(env); env.connect(filter);
     osc.start(start); osc.stop(start + dur + inst.release + 0.1);
   });
-  if (inst.noise > 0) {
+  if (inst.noise > 0 && !(opts && opts.pure)) {
     if (!orchNoiseBuffer) {
       orchNoiseBuffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
       const data = orchNoiseBuffer.getChannelData(0);
@@ -1047,59 +1186,50 @@ function orchPlay() {
   initAudio();
   if (ctx.state === 'suspended') ctx.resume();
   orchStop();
-  orchGain = ctx.createGain(); orchGain.gain.value = 0.9; orchGain.connect(masterGain);
+  orchGain = ctx.createGain(); orchGain.gain.value = 0.85; orchGain.connect(masterGain);
   const beat = 60 / arr.bpm;
   const t0 = ctx.currentTime + 0.08;
-  const melodyPat = {
-    intro:  [[4,3],[2,1],[3,2],[1,0]],
-    coro:   [[4,5,4,2],[2,3,4,3],[3,4,5,4],[2,1,2,0]],
-    climax: [[4,5,6,5,4,5,6,7],[5,4,3,4,5,4,3,2],[3,4,5,6,5,4,3,4],[2,3,4,5,4,3,2,0]]
-  }[orchSection];
   arr.assignments.forEach(a => {
     const inst = ORCH_CATALOG.find(i => i.id === a.id);
-    const peers = arr.assignments.filter(x => x.role === a.role);
-    const peerIdx = peers.indexOf(a);
-    ORCH_CHORDS.forEach((ch, bar) => {
-      const barStart = t0 + bar * 4 * beat;
-      const rootMidi = 43 + ch.root;
-      if (a.role === 'melodia') {
-        const pat = melodyPat[bar];
-        const stepDur = 4 / pat.length;
-        pat.forEach((deg, i) => {
-          const midi = 48 + ORCH_SCALE[deg] + (peerIdx % 2 ? -12 : 0);
-          orchNote(inst, midi, barStart + i * stepDur * beat, stepDur * beat * 0.95, a.volume, a.pan);
-        });
-      } else if (a.role === 'armonia') {
-        if (['arpa','guitarra-clasica','guitarra-acustica'].includes(inst.id)) {
-          for (let i = 0; i < 4; i++) {
-            const tone = ch.tones[(i + peerIdx) % ch.tones.length];
-            orchNote(inst, rootMidi + tone, barStart + i * beat, beat * 1.6, a.volume, a.pan);
-          }
-        } else {
-          [0, 2].forEach((k, i) => {
-            const tone = ch.tones[(k + peerIdx) % ch.tones.length];
-            orchNote(inst, rootMidi + tone, barStart + i * 2 * beat, 2 * beat * 0.95, a.volume, a.pan);
-          });
-        }
-      } else if (a.role === 'bajo') {
-        const hits = orchSection === 'climax' ? [0,1,2,3] : [0,2];
-        hits.forEach((b, i) => orchNote(inst, rootMidi - 12 + (i % 2 ? 7 : 0),
-          barStart + b * beat, beat * 0.9, a.volume, a.pan));
-      } else if (a.role === 'pad') {
-        orchNote(inst, rootMidi, barStart, 4 * beat, a.volume, a.pan);
-        orchNote(inst, rootMidi + 7, barStart, 4 * beat, a.volume * 0.7, a.pan);
-        if (inst.id === 'gaita') orchNote(inst, rootMidi - 12, barStart, 4 * beat, a.volume * 0.8, a.pan);
-      } else if (a.role === 'percusion') {
-        const hits = orchSection === 'intro' ? [0]
-          : orchSection === 'coro' ? [0,2] : [0,1,2,3];
-        hits.forEach(b => orchNote(inst, rootMidi - 12, barStart + b * beat, beat * 0.5, a.volume, a.pan));
-        if (orchSection === 'climax' && inst.id === 'percusion')
-          [0.5,1.5,2.5,3.5].forEach(b => orchNote(inst, rootMidi, barStart + b * beat, beat * 0.3, a.volume * 0.6, a.pan));
-      }
-    });
+    a.events.forEach(e => orchNote(inst, e.midi,
+      t0 + (e.bar * 4 + e.beat) * beat, e.durBeats * beat, a.volume * e.volScale, a.pan));
   });
   document.getElementById('orchPlayBtn').textContent = '♪ Sonando…';
   orchEndTimer = setTimeout(orchStop, (16 * beat + 1.5) * 1000);
+}
+function orchCalibrate() {
+  if (orchCalibrating) { orchStop(); return; }
+  initAudio();
+  if (ctx.state === 'suspended') ctx.resume();
+  orchStop();
+  stopSequence();
+  const ids = orchSelectedIds();
+  const chosen = ids.length
+    ? ORCH_CATALOG.filter(i => ids.includes(i.id))
+    : ORCH_CATALOG.filter(i => i.id === 'diapason');
+  orchGain = ctx.createGain(); orchGain.gain.value = 0.85; orchGain.connect(masterGain);
+  orchCalibrating = true;
+  const btn = document.getElementById('orchCalibrateBtn');
+  const status = document.getElementById('orchCalibStatus');
+  btn.textContent = '■ Detener calibración';
+  const a4 = orchActiveA4();
+  const micro = parseFloat(document.getElementById('microCents').value) || 0;
+  const stepMs = 600;
+  chosen.forEach((inst, i) => {
+    orchCalibTimers.push(setTimeout(() => {
+      const ref = orchReferenceIdx(inst);
+      const freq = orchFreqFor(inst, ref, a4, micro);
+      const cents = inst.cents + micro;
+      status.textContent = 'Calibrando: ' + inst.name + ' · ' + noteName(ref) + ' · ' +
+        freq.toFixed(2) + ' Hz · ' + (cents >= 0 ? '+' : '') + cents + ' cents';
+      orchNote(inst, ref, ctx.currentTime + 0.03, 0.45, 0.20 * inst.gainCal, 0, { pure: true });
+    }, i * stepMs));
+  });
+  orchCalibTimers.push(setTimeout(() => {
+    orchStop();
+    status.textContent = orchCalibStatusText() + ' · ' + chosen.length +
+      (chosen.length === 1 ? ' instrumento verificado' : ' instrumentos verificados');
+  }, chosen.length * stepMs + 500));
 }
 (function orchInit() {
   const groupsEl = document.getElementById('orchGroups');
@@ -1135,7 +1265,13 @@ function orchPlay() {
   document.getElementById('orchAdjustBtn').onclick = () => { orchStop(); orchAutoAdjust(); };
   document.getElementById('orchPlayBtn').onclick = orchPlay;
   document.getElementById('orchStopBtn').onclick = orchStop;
+  document.getElementById('orchCalibrateBtn').onclick = orchCalibrate;
+  document.getElementById('tuningMode').addEventListener('change', orchUpdateCalibStatus);
+  orchUpdateCalibStatus();
   window.__orquestaAutoajuste = orchComputeArrangement;
+  window.__orquestaCalibracion = { catalog: ORCH_CATALOG, referenceA4: orchReferenceA4,
+    freqFor: orchFreqFor, fitRange: orchFitRange, writtenIdx: orchWrittenIdx,
+    soundingIdx: orchSoundingIdx, referenceIdx: orchReferenceIdx };
 })();
 
 // --- CONSOLIDACIÓN DINÁMICA: MODOS, ESTADO JSON Y PRESETS COMPLETOS ---
