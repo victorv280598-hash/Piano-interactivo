@@ -166,6 +166,16 @@
     #dynamicHint{min-height:5.6em}
     .geo-readout{min-height:7.75em}
   }
+
+  .orch-sections{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+  .orch-sections button.active{background:var(--accent);color:#05080f;border-color:var(--accent)}
+  .orch-group{margin:8px 0}
+  .orch-group h3{font-size:.8rem;color:var(--muted);margin:0 0 5px;text-transform:uppercase;letter-spacing:.04em}
+  .orch-items{display:flex;flex-wrap:wrap;gap:5px}
+  .orch-item{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--border);border-radius:999px;padding:4px 9px;font-size:.8rem;cursor:pointer}
+  .orch-item:has(input:checked){border-color:var(--accent);background:#12324a}
+  body[data-mode="create"] .card[data-card="orchestra"]{order:2}
+  body[data-mode="lab"] .card[data-card="orchestra"]{order:7}
 </style>
 </head>
 <body data-mode="create">
@@ -429,6 +439,25 @@
         <label style="flex:0 1 auto">Importar JSON<input type="file" id="importSeqFile" accept=".json,application/json"></label>
       </div>
     </details>
+  </details>
+
+
+  <details class="card" data-card="orchestra" data-modes="create lab">
+    <summary><span>7 · Orquesta y variantes</span><small>intro, coro y clímax · varios instrumentos</small></summary>
+    <div class="orch-sections" role="group" aria-label="Sección de la composición">
+      <button type="button" data-orch-section="intro" aria-pressed="false">Intro</button>
+      <button type="button" data-orch-section="coro" class="active" aria-pressed="true">Coro</button>
+      <button type="button" data-orch-section="climax" aria-pressed="false">Clímax</button>
+    </div>
+    <div id="orchGroups"></div>
+    <div class="control-row">
+      <button id="orchAllBtn" type="button">Orquesta completa</button>
+      <button id="orchClearBtn" type="button">Limpiar</button>
+      <button id="orchAdjustBtn" type="button" class="primary">Autoajustar</button>
+      <button id="orchPlayBtn" type="button">▶ Reproducir arreglo</button>
+      <button id="orchStopBtn" type="button">■ Detener</button>
+    </div>
+    <div class="seq-status" id="orchStatus">Elige instrumentos y sección: el autoajuste reparte melodía, armonía, bajo, pad y percusión, fija el tempo y carga la progresión en la secuencia.</div>
   </details>
 
   <details class="card" data-card="geometry" data-modes="explore lab" open>
@@ -865,6 +894,249 @@ document.getElementById('importSeqFile').onchange = function() {
 document.getElementById('seqBpm').addEventListener('input', () => seqStatus());
 refreshSavedSeqs();
 renderSequence();
+
+
+// --- 7 · ORQUESTA Y VARIANTES: INTRO / CORO / CLÍMAX ---
+const ORCH_SECTIONS = {
+  intro:  { label: 'Intro',  bpm: 72,  dyn: 0.55 },
+  coro:   { label: 'Coro',   bpm: 88,  dyn: 0.85 },
+  climax: { label: 'Clímax', bpm: 104, dyn: 1.0 }
+};
+// [id, nombre, grupo, rol, onda, filtroHz, ataque, liberación, vibratoHz, ruido, cambioOctava]
+const ORCH_CATALOG = [
+  ['violin','Violín','Cuerdas','melodia','sawtooth',3200,0.08,0.35,5.5,0,0],
+  ['viola','Viola','Cuerdas','armonia','sawtooth',2400,0.1,0.4,5,0,0],
+  ['violonchelo','Violonchelo','Cuerdas','bajo','sawtooth',1600,0.12,0.5,4.5,0,0],
+  ['contrabajo','Contrabajo','Cuerdas','bajo','triangle',700,0.06,0.6,0,0,-12],
+  ['arpa','Arpa','Cuerdas','armonia','triangle',4200,0.005,1.4,0,0,0],
+  ['flauta','Flauta','Maderas','melodia','sine',3600,0.05,0.3,5,0.05,0],
+  ['oboe','Oboe','Maderas','melodia','square',1800,0.04,0.25,5.5,0,0],
+  ['clarinete','Clarinete','Maderas','armonia','square',1200,0.06,0.35,4,0,0],
+  ['fagot','Fagot','Maderas','bajo','sawtooth',900,0.07,0.4,4,0,0],
+  ['trompa','Trompa','Metales','pad','sawtooth',1100,0.15,0.6,0,0,0],
+  ['trompeta','Trompeta','Metales','melodia','sawtooth',2800,0.03,0.3,5,0,0],
+  ['trombon','Trombón','Metales','armonia','sawtooth',1500,0.08,0.45,0,0,0],
+  ['tuba','Tuba','Metales','bajo','triangle',600,0.08,0.6,0,0,-12],
+  ['timbales','Timbales','Percusión','percusion','sine',500,0.002,0.8,0,0.1,0],
+  ['percusion','Percusión','Percusión','percusion','sine',6000,0.001,0.25,0,1,0],
+  ['guitarra-clasica','Guitarra clásica','Guitarras','armonia','triangle',2200,0.004,1.1,0,0.03,0],
+  ['guitarra-acustica','Guitarra acústica','Guitarras','armonia','triangle',3400,0.003,0.9,0,0.06,0],
+  ['guitarra-electrica','Guitarra eléctrica','Guitarras','melodia','sawtooth',2600,0.01,0.7,5,0.02,0],
+  ['cuenco','Cuenco tibetano','Otros','pad','sine',2400,0.01,4,0,0,0],
+  ['diapason','Diapasón','Otros','pad','sine',2000,0.01,3,0,0,0],
+  ['flautin','Flautín','Otros','melodia','sine',5200,0.03,0.25,5.5,0.04,12],
+  ['bansuri','Bansuri','Otros','melodia','sine',2400,0.09,0.5,4.5,0.12,0],
+  ['flauta-irlandesa','Flauta irlandesa','Otros','melodia','triangle',3000,0.04,0.3,6,0.08,0],
+  ['gaita','Gaita','Otros','pad','sawtooth',2000,0.06,0.4,0,0.05,0]
+].map(a => ({ id:a[0], name:a[1], group:a[2], role:a[3], wave:a[4], filter:a[5],
+  attack:a[6], release:a[7], vibrato:a[8], noise:a[9], octaveShift:a[10] }));
+const ORCH_ROLE_VOL = { melodia:0.5, armonia:0.32, bajo:0.42, pad:0.26, percusion:0.4 };
+const ORCH_ROLE_OCT = { melodia:4, armonia:4, bajo:2, pad:3, percusion:2 };
+const ORCH_CHORDS = [
+  { name:'Gmaj9', root:7, tones:[0,4,7,11,14] },
+  { name:'Em9',   root:4, tones:[0,3,7,11,14] },
+  { name:'Cmaj9', root:0, tones:[0,4,7,11,14] },
+  { name:'D9',    root:2, tones:[0,4,7,10,14] }
+];
+const ORCH_SCALE = [7,9,11,12,14,16,18,19]; // Sol mayor, desde G4=55
+let orchSection = 'coro';
+let orchGain = null, orchEndTimer = null;
+
+function orchComputeArrangement(section, ids) {
+  const cfg = ORCH_SECTIONS[section] || ORCH_SECTIONS.coro;
+  const chosen = ORCH_CATALOG.filter(i => ids.includes(i.id));
+  const byRole = {};
+  chosen.forEach(i => { (byRole[i.role] = byRole[i.role] || []).push(i); });
+  const assignments = chosen.map(inst => {
+    const peers = byRole[inst.role];
+    const idx = peers.indexOf(inst);
+    const volume = +(ORCH_ROLE_VOL[inst.role] * cfg.dyn / Math.sqrt(peers.length)).toFixed(3);
+    const pan = peers.length > 1 ? +(-0.6 + 1.2 * idx / (peers.length - 1)).toFixed(2) : 0;
+    return { id:inst.id, name:inst.name, role:inst.role,
+      octave: ORCH_ROLE_OCT[inst.role] + inst.octaveShift / 12, volume, pan };
+  });
+  const steps = ORCH_CHORDS.map(ch => ({
+    name: cfg.label + ' · ' + ch.name,
+    midis: ch.tones.map(t => 43 + ch.root + t).filter(m => m <= 120),
+    beats: 4
+  }));
+  return { section, label: cfg.label, bpm: cfg.bpm, dyn: cfg.dyn, assignments, steps };
+}
+function orchSelectedIds() {
+  return Array.from(document.querySelectorAll('[data-orch-inst]:checked')).map(el => el.dataset.orchInst);
+}
+function orchAutoAdjust() {
+  const arr = orchComputeArrangement(orchSection, orchSelectedIds());
+  const status = document.getElementById('orchStatus');
+  if (!arr.assignments.length) {
+    status.textContent = 'Selecciona al menos un instrumento para autoajustar.';
+    return arr;
+  }
+  stopSequence();
+  sequence = arr.steps;
+  document.getElementById('seqBpm').value = arr.bpm;
+  renderSequence();
+  const roles = {};
+  arr.assignments.forEach(a => { (roles[a.role] = roles[a.role] || []).push(a.name); });
+  const roleNames = { melodia:'Melodía', armonia:'Armonía', bajo:'Bajo', pad:'Pad', percusion:'Percusión' };
+  status.textContent = arr.label + ' · ' + arr.bpm + ' BPM · ' +
+    Object.keys(roles).map(r => roleNames[r] + ': ' + roles[r].join(', ')).join(' · ') +
+    '. Progresión Gmaj9–Em9–Cmaj9–D9 cargada en la secuencia.';
+  return arr;
+}
+function orchStop() {
+  clearTimeout(orchEndTimer);
+  if (orchGain) { try { orchGain.disconnect(); } catch (e) {} orchGain = null; }
+  document.getElementById('orchPlayBtn').textContent = '▶ Reproducir arreglo';
+}
+let orchNoiseBuffer = null;
+function orchNote(inst, midi, start, dur, vol, pan) {
+  const freq = getFreq(Math.max(0, Math.min(120, midi + inst.octaveShift)));
+  const out = ctx.createGain(); out.gain.value = vol;
+  const panner = ctx.createStereoPanner(); panner.pan.value = pan;
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'lowpass'; filter.frequency.value = inst.filter;
+  filter.connect(out); out.connect(panner); panner.connect(orchGain);
+  const pluck = ['arpa','guitarra-clasica','guitarra-acustica','cuenco','diapason'].includes(inst.id);
+  const partials = inst.id === 'cuenco' ? [[1,0.65],[2.74,0.25],[5.43,0.12]]
+    : inst.id === 'diapason' ? [[1,1]]
+    : pluck ? [[1,0.7],[2,0.22],[3,0.08]] : [[1,1]];
+  partials.forEach(([mult, gain]) => {
+    const osc = ctx.createOscillator();
+    osc.type = inst.wave; osc.frequency.value = freq * mult;
+    const env = ctx.createGain();
+    const peak = gain;
+    env.gain.setValueAtTime(0.0001, start);
+    env.gain.linearRampToValueAtTime(peak, start + inst.attack);
+    if (pluck) env.gain.exponentialRampToValueAtTime(0.0001, start + Math.min(dur + inst.release, inst.release + 0.4));
+    else {
+      env.gain.setValueAtTime(peak * 0.85, Math.max(start + inst.attack, start + dur - 0.05));
+      env.gain.exponentialRampToValueAtTime(0.0001, start + dur + inst.release);
+    }
+    if (inst.vibrato) {
+      const lfo = ctx.createOscillator(), lfoGain = ctx.createGain();
+      lfo.frequency.value = inst.vibrato;
+      lfoGain.gain.value = freq * 0.006;
+      lfo.connect(lfoGain); lfoGain.connect(osc.frequency);
+      lfo.start(start); lfo.stop(start + dur + inst.release + 0.1);
+    }
+    osc.connect(env); env.connect(filter);
+    osc.start(start); osc.stop(start + dur + inst.release + 0.1);
+  });
+  if (inst.noise > 0) {
+    if (!orchNoiseBuffer) {
+      orchNoiseBuffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+      const data = orchNoiseBuffer.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    }
+    const noise = ctx.createBufferSource(); noise.buffer = orchNoiseBuffer; noise.loop = true;
+    const nFilter = ctx.createBiquadFilter();
+    nFilter.type = inst.role === 'percusion' ? 'bandpass' : 'highpass';
+    nFilter.frequency.value = inst.role === 'percusion' ? 3200 : 1800;
+    const nEnv = ctx.createGain();
+    const nDur = inst.role === 'percusion' ? Math.min(dur, 0.18) : dur;
+    nEnv.gain.setValueAtTime(inst.noise * 0.5, start);
+    nEnv.gain.exponentialRampToValueAtTime(0.0001, start + nDur + 0.05);
+    noise.connect(nFilter); nFilter.connect(nEnv); nEnv.connect(out);
+    noise.start(start); noise.stop(start + nDur + 0.1);
+  }
+}
+function orchPlay() {
+  const arr = orchAutoAdjust();
+  if (!arr.assignments.length) return;
+  initAudio();
+  if (ctx.state === 'suspended') ctx.resume();
+  orchStop();
+  orchGain = ctx.createGain(); orchGain.gain.value = 0.9; orchGain.connect(masterGain);
+  const beat = 60 / arr.bpm;
+  const t0 = ctx.currentTime + 0.08;
+  const melodyPat = {
+    intro:  [[4,3],[2,1],[3,2],[1,0]],
+    coro:   [[4,5,4,2],[2,3,4,3],[3,4,5,4],[2,1,2,0]],
+    climax: [[4,5,6,5,4,5,6,7],[5,4,3,4,5,4,3,2],[3,4,5,6,5,4,3,4],[2,3,4,5,4,3,2,0]]
+  }[orchSection];
+  arr.assignments.forEach(a => {
+    const inst = ORCH_CATALOG.find(i => i.id === a.id);
+    const peers = arr.assignments.filter(x => x.role === a.role);
+    const peerIdx = peers.indexOf(a);
+    ORCH_CHORDS.forEach((ch, bar) => {
+      const barStart = t0 + bar * 4 * beat;
+      const rootMidi = 43 + ch.root;
+      if (a.role === 'melodia') {
+        const pat = melodyPat[bar];
+        const stepDur = 4 / pat.length;
+        pat.forEach((deg, i) => {
+          const midi = 48 + ORCH_SCALE[deg] + (peerIdx % 2 ? -12 : 0);
+          orchNote(inst, midi, barStart + i * stepDur * beat, stepDur * beat * 0.95, a.volume, a.pan);
+        });
+      } else if (a.role === 'armonia') {
+        if (['arpa','guitarra-clasica','guitarra-acustica'].includes(inst.id)) {
+          for (let i = 0; i < 4; i++) {
+            const tone = ch.tones[(i + peerIdx) % ch.tones.length];
+            orchNote(inst, rootMidi + tone, barStart + i * beat, beat * 1.6, a.volume, a.pan);
+          }
+        } else {
+          [0, 2].forEach((k, i) => {
+            const tone = ch.tones[(k + peerIdx) % ch.tones.length];
+            orchNote(inst, rootMidi + tone, barStart + i * 2 * beat, 2 * beat * 0.95, a.volume, a.pan);
+          });
+        }
+      } else if (a.role === 'bajo') {
+        const hits = orchSection === 'climax' ? [0,1,2,3] : [0,2];
+        hits.forEach((b, i) => orchNote(inst, rootMidi - 12 + (i % 2 ? 7 : 0),
+          barStart + b * beat, beat * 0.9, a.volume, a.pan));
+      } else if (a.role === 'pad') {
+        orchNote(inst, rootMidi, barStart, 4 * beat, a.volume, a.pan);
+        orchNote(inst, rootMidi + 7, barStart, 4 * beat, a.volume * 0.7, a.pan);
+        if (inst.id === 'gaita') orchNote(inst, rootMidi - 12, barStart, 4 * beat, a.volume * 0.8, a.pan);
+      } else if (a.role === 'percusion') {
+        const hits = orchSection === 'intro' ? [0]
+          : orchSection === 'coro' ? [0,2] : [0,1,2,3];
+        hits.forEach(b => orchNote(inst, rootMidi - 12, barStart + b * beat, beat * 0.5, a.volume, a.pan));
+        if (orchSection === 'climax' && inst.id === 'percusion')
+          [0.5,1.5,2.5,3.5].forEach(b => orchNote(inst, rootMidi, barStart + b * beat, beat * 0.3, a.volume * 0.6, a.pan));
+      }
+    });
+  });
+  document.getElementById('orchPlayBtn').textContent = '♪ Sonando…';
+  orchEndTimer = setTimeout(orchStop, (16 * beat + 1.5) * 1000);
+}
+(function orchInit() {
+  const groupsEl = document.getElementById('orchGroups');
+  const groups = [...new Set(ORCH_CATALOG.map(i => i.group))];
+  const defaults = ['violin','violonchelo','guitarra-clasica','cuenco'];
+  groupsEl.innerHTML = groups.map(g =>
+    '<div class="orch-group"><h3>' + escapeHtml(g) + '</h3><div class="orch-items">' +
+    ORCH_CATALOG.filter(i => i.group === g).map(i =>
+      '<label class="orch-item"><input type="checkbox" data-orch-inst="' + i.id + '"' +
+      (defaults.includes(i.id) ? ' checked' : '') + '> ' + escapeHtml(i.name) + '</label>'
+    ).join('') + '</div></div>'
+  ).join('');
+  groupsEl.addEventListener('change', () => { orchStop(); orchAutoAdjust(); });
+  document.querySelectorAll('[data-orch-section]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      orchSection = btn.dataset.orchSection;
+      document.querySelectorAll('[data-orch-section]').forEach(b => {
+        const active = b === btn;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-pressed', String(active));
+      });
+      orchStop(); orchAutoAdjust();
+    });
+  });
+  document.getElementById('orchAllBtn').onclick = () => {
+    document.querySelectorAll('[data-orch-inst]').forEach(el => { el.checked = true; });
+    orchStop(); orchAutoAdjust();
+  };
+  document.getElementById('orchClearBtn').onclick = () => {
+    document.querySelectorAll('[data-orch-inst]').forEach(el => { el.checked = false; });
+    orchStop(); orchAutoAdjust();
+  };
+  document.getElementById('orchAdjustBtn').onclick = () => { orchStop(); orchAutoAdjust(); };
+  document.getElementById('orchPlayBtn').onclick = orchPlay;
+  document.getElementById('orchStopBtn').onclick = orchStop;
+  window.__orquestaAutoajuste = orchComputeArrangement;
+})();
 
 // --- CONSOLIDACIÓN DINÁMICA: MODOS, ESTADO JSON Y PRESETS COMPLETOS ---
 const PRESET_STORAGE_KEY = 'laboratorio-presets-usuario-v1';
@@ -1483,9 +1755,9 @@ function setMode(mode) {
     button.setAttribute('aria-pressed', String(active));
   });
   const openByMode = {
-    create: { sound: false, binaural: false, cymatic: false, analyzer: false, sequence: true, geometry: false },
-    explore: { sound: false, binaural: false, cymatic: false, analyzer: false, sequence: false, geometry: true },
-    lab: { sound: true, binaural: false, cymatic: false, analyzer: false, sequence: true, geometry: false }
+    create: { sound: false, binaural: false, cymatic: false, analyzer: false, sequence: true, geometry: false, orchestra: false },
+    explore: { sound: false, binaural: false, cymatic: false, analyzer: false, sequence: false, geometry: true, orchestra: false },
+    lab: { sound: true, binaural: false, cymatic: false, analyzer: false, sequence: true, geometry: false, orchestra: false }
   };
   document.querySelectorAll('.card[data-modes]').forEach(card => {
     const modes = card.dataset.modes.split(' ');
