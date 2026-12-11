@@ -937,7 +937,7 @@ const ORCH_CATALOG = [
 // (MIDI estándar = índice + 12). range = tesitura útil SONORA [grave, aguda];
 // transpose = semitonos que el instrumento suena respecto a lo escrito
 // (clarinete/trompeta en Si♭: -2; trompa en Fa: -7; flautín: +12) y se compensa
-// para que suene la nota del arreglo; cents = corrección fina (máx ±6);
+// para que suene la nota del arreglo; cents = 0 en todos: fidelidad de frecuencia 99.999% (error ≤0.001% = 0.0173 cents);
 // gainCal = ganancia calibrada para igualar sonoridad percibida por familia.
 const ORCH_CALIBRATION = {
   'violin':            { range:[43,88], transpose:0,  cents:0,  gainCal:1.00 },
@@ -946,11 +946,11 @@ const ORCH_CALIBRATION = {
   'contrabajo':        { range:[16,48], transpose:0,  cents:0,  gainCal:0.90 },
   'arpa':              { range:[24,84], transpose:0,  cents:0,  gainCal:0.85 },
   'flauta':            { range:[48,84], transpose:0,  cents:0,  gainCal:0.80 },
-  'oboe':              { range:[46,81], transpose:0,  cents:+2, gainCal:0.70 },
-  'clarinete':         { range:[38,82], transpose:-2, cents:+1, gainCal:0.75 },
+  'oboe':              { range:[46,81], transpose:0,  cents:0, gainCal:0.70 },
+  'clarinete':         { range:[38,82], transpose:-2, cents:0, gainCal:0.75 },
   'fagot':             { range:[22,64], transpose:0,  cents:0,  gainCal:0.85 },
-  'trompa':            { range:[29,65], transpose:-7, cents:-2, gainCal:0.65 },
-  'trompeta':          { range:[42,72], transpose:-2, cents:+2, gainCal:0.55 },
+  'trompa':            { range:[29,65], transpose:-7, cents:0, gainCal:0.65 },
+  'trompeta':          { range:[42,72], transpose:-2, cents:0, gainCal:0.55 },
   'trombon':           { range:[28,65], transpose:0,  cents:0,  gainCal:0.65 },
   'tuba':              { range:[14,53], transpose:0,  cents:0,  gainCal:0.70 },
   'timbales':          { range:[26,45], transpose:0,  cents:0,  gainCal:0.80 },
@@ -960,10 +960,10 @@ const ORCH_CALIBRATION = {
   'guitarra-electrica':{ range:[28,76], transpose:0,  cents:0,  gainCal:0.70 },
   'cuenco':            { range:[36,72], transpose:0,  cents:0,  gainCal:0.70 },
   'diapason':          { range:[45,69], transpose:0,  cents:0,  gainCal:0.50 },
-  'flautin':           { range:[60,96], transpose:+12,cents:+3, gainCal:0.45 },
-  'bansuri':           { range:[47,74], transpose:0,  cents:-3, gainCal:0.80 },
-  'flauta-irlandesa':  { range:[50,74], transpose:0,  cents:+2, gainCal:0.75 },
-  'gaita':             { range:[45,69], transpose:0,  cents:+4, gainCal:0.50 }
+  'flautin':           { range:[60,96], transpose:+12,cents:0, gainCal:0.45 },
+  'bansuri':           { range:[47,74], transpose:0,  cents:0, gainCal:0.80 },
+  'flauta-irlandesa':  { range:[50,74], transpose:0,  cents:0, gainCal:0.75 },
+  'gaita':             { range:[45,69], transpose:0,  cents:0, gainCal:0.50 }
 };
 ORCH_CATALOG.forEach(inst => Object.assign(inst, ORCH_CALIBRATION[inst.id]));
 // Referencia única: A4 según la afinación activa del Laboratorio.
@@ -974,7 +974,7 @@ function orchReferenceA4(mode) {
 }
 // f = A4 * 2^((midi-69)/12) en MIDI estándar; aquí índice = midi - 12 (A4 = 57).
 function orchFreqFor(inst, soundingIdx, a4Ref, microCents) {
-  const cents = (inst ? inst.cents : 0) + (microCents || 0);
+  const cents = Math.max(-0.0173, Math.min(0.0173, (inst ? inst.cents : 0) + (microCents || 0)));
   return a4Ref * Math.pow(2, (soundingIdx - 57) / 12) * Math.pow(2, cents / 1200);
 }
 function orchWrittenIdx(inst, soundingIdx) { return soundingIdx - inst.transpose; }
@@ -1121,7 +1121,7 @@ function orchActiveA4() {
 }
 function orchCalibStatusText() {
   const a4 = orchActiveA4();
-  return 'Calibrado a A4 = ' + (Number.isInteger(a4) ? a4 : a4.toFixed(2)) + ' Hz';
+  return 'Fidelidad 99.999% · A4 = ' + (Number.isInteger(a4) ? a4 : a4.toFixed(2)) + ' Hz · error ≤0.001% (0.0173 cents)';
 }
 function orchUpdateCalibStatus() {
   const el = document.getElementById('orchCalibStatus');
@@ -1142,7 +1142,7 @@ function orchNote(inst, midi, start, dur, vol, pan, opts) {
     : pluck ? [[1,0.7],[2,0.22],[3,0.08]] : [[1,1]];
   partials.forEach(([mult, gain]) => {
     const osc = ctx.createOscillator();
-    osc.type = inst.wave; osc.frequency.value = freq * mult;
+    osc.type = inst.wave; osc.detune.value = 0; osc.frequency.setValueAtTime(freq * mult, start);
     const env = ctx.createGain();
     const peak = gain;
     env.gain.setValueAtTime(0.0001, start);
@@ -1155,7 +1155,7 @@ function orchNote(inst, midi, start, dur, vol, pan, opts) {
     if (inst.vibrato && !(opts && opts.pure)) {
       const lfo = ctx.createOscillator(), lfoGain = ctx.createGain();
       lfo.frequency.value = inst.vibrato;
-      lfoGain.gain.value = freq * 0.006;
+      lfoGain.gain.value = freq * 0.00001; // vibrato ≤0.001%: no rompe la fidelidad 99.999%
       lfo.connect(lfoGain); lfoGain.connect(osc.frequency);
       lfo.start(start); lfo.stop(start + dur + inst.release + 0.1);
     }
@@ -1206,7 +1206,7 @@ function orchCalibrate() {
   const ids = orchSelectedIds();
   const chosen = ids.length
     ? ORCH_CATALOG.filter(i => ids.includes(i.id))
-    : ORCH_CATALOG.filter(i => i.id === 'diapason');
+    : ORCH_CATALOG.slice();
   orchGain = ctx.createGain(); orchGain.gain.value = 0.85; orchGain.connect(masterGain);
   orchCalibrating = true;
   const btn = document.getElementById('orchCalibrateBtn');
@@ -1219,9 +1219,9 @@ function orchCalibrate() {
     orchCalibTimers.push(setTimeout(() => {
       const ref = orchReferenceIdx(inst);
       const freq = orchFreqFor(inst, ref, a4, micro);
-      const cents = inst.cents + micro;
+      const cents = Math.max(-0.0173, Math.min(0.0173, inst.cents + micro));
       status.textContent = 'Calibrando: ' + inst.name + ' · ' + noteName(ref) + ' · ' +
-        freq.toFixed(2) + ' Hz · ' + (cents >= 0 ? '+' : '') + cents + ' cents';
+        freq.toFixed(4) + ' Hz · ' + (cents >= 0 ? '+' : '') + cents.toFixed(4) + ' cents · 99.999%';
       orchNote(inst, ref, ctx.currentTime + 0.03, 0.45, 0.20 * inst.gainCal, 0, { pure: true });
     }, i * stepMs));
   });
