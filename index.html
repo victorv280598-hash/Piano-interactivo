@@ -1654,6 +1654,33 @@ const BUILTIN_PRESETS = [
       { name: "es-tá", midis: [59], beats: 0.917 },
       { name: "he-cho", midis: [55], beats: 1.833 }
     ]
+  }),
+  makePreset({
+    id: 'mebahel-28-05', name: 'Mebahel · 28·05', category: 'Crear',
+    description: "Ángel físico 28·05 · 72 BPM · afinación matriz · Em9–Cmaj9–Gmaj9–D9 · verdad, justicia, libertad y compromiso.",
+    tuning: 'matrix', centerOctave: 3,
+    wave: 'sine', filterHz: 2400, adsr: [0.03, 0.4, 0.45, 0.9],
+    lfo: ['filter', 0.25, 140],
+    visuals: { mode: 'nodal', gain: 5 },
+    bpm: 72,
+    steps: [
+      { name: "Em9 · E3", midis: [40, 52], beats: 0.5 },
+      { name: "G3", midis: [55], beats: 0.5 },
+      { name: "B3", midis: [59], beats: 0.5 },
+      { name: "D4", midis: [62], beats: 0.5 },
+      { name: "Cmaj9 · C4", midis: [48, 60], beats: 0.5 },
+      { name: "B3", midis: [59], beats: 0.5 },
+      { name: "A3", midis: [57], beats: 0.5 },
+      { name: "G3", midis: [55], beats: 0.5 },
+      { name: "Gmaj9 · E3", midis: [43, 52], beats: 0.5 },
+      { name: "G3", midis: [55], beats: 0.5 },
+      { name: "A3", midis: [57], beats: 0.5 },
+      { name: "B3", midis: [59], beats: 0.5 },
+      { name: "D9 · D4", midis: [38, 62], beats: 0.5 },
+      { name: "B3", midis: [59], beats: 0.5 },
+      { name: "G3", midis: [55], beats: 0.5 },
+      { name: "E3", midis: [52], beats: 0.5 }
+    ]
   })
 ];
 
