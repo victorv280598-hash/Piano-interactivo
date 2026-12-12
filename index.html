@@ -2457,7 +2457,7 @@ function renderVisuals() {
   if (shouldDrawCymatic) {
 
   // Capa: ondas de agua (anillos que se expanden e interfieren)
-  if (layers.water) {
+  if (layers.water && mode !== 'fifth') {
     sources.forEach((n, idx) => {
       const speed = 0.6 + Math.log2(Math.max(20, n.freq) / 20) * 0.22;
       for (let ring = 0; ring < 5; ring++) {
@@ -2482,34 +2482,82 @@ function renderVisuals() {
   // Patrón cimático base (nodal / ondas / gotas), reutilizable por el caleidoscopio
   function drawCymaticPattern(rotation, mirror, scale, alphaMul) {
     if (mode === 'fifth') {
-      // Cimática de la 5ª perfecta: Lissajous 3:2 (la quinta completa 3 ciclos
-      // mientras la fundamental completa 2). Formas amplias y suaves, sin
-      // micro-patrones. Solo la nota más grave manda como fundamental.
+      // Cimática de la 5ª perfecta como los ejemplos de Victor: placa de
+      // Chladni negra con líneas nodales blancas. Modos (2k, 3k): la quinta
+      // vibra 3 donde la fundamental vibra 2, y k crece con la frecuencia,
+      // igual que en la tabla de placas por Hz. Detrás, círculo y pentagrama
+      // dorados tenues (geometría del 5). Líneas amplias, sin micro-patrones.
       const n = sources[0];
-      const ampX = maxR * 1.38 * scale / Math.sqrt(fifthTouch.openness);
-      const ampY = maxR * 0.80 * scale * fifthTouch.openness;
-      const drift = phase * 0.35 + fifthTouch.phaseOffset;
-      const echoes = [[1, 2.6, 0.95], [0.68, 1.6, 0.45]];
+      const plate = Math.min(w, h) - 14;
+      const px = cx - plate / 2, py = cy - plate / 2;
+      cymCtx.fillStyle = '#050505';
+      cymCtx.fillRect(px, py, plate, plate);
+      cymCtx.strokeStyle = 'rgba(212,175,55,0.55)';
+      cymCtx.lineWidth = 1;
+      cymCtx.strokeRect(px + 0.5, py + 0.5, plate - 1, plate - 1);
+      // Círculo + pentagrama dorados
+      const R = plate / 2 - 4;
+      cymCtx.strokeStyle = 'rgba(212,175,55,0.32)';
+      cymCtx.beginPath(); cymCtx.arc(cx, cy, R, 0, Math.PI * 2); cymCtx.stroke();
+      cymCtx.beginPath();
+      for (let i = 0; i <= 5; i++) {
+        const a = -Math.PI / 2 + (i * 4 * Math.PI) / 5;
+        const x = cx + Math.cos(a) * R, y = cy + Math.sin(a) * R;
+        if (i === 0) cymCtx.moveTo(x, y); else cymCtx.lineTo(x, y);
+      }
+      cymCtx.stroke();
       const pulseAge = (performance.now() - fifthTouch.pulseAt) / 900;
       if (pulseAge >= 0 && pulseAge < 1) {
-        echoes.push([1 + pulseAge * 0.45, 2, (1 - pulseAge) * 0.75]);
-      }
-      echoes.forEach(([echo, width, alpha]) => {
-        cymCtx.strokeStyle = `hsla(${hueOf(n)}, 90%, 65%, ${(n.idle ? 0.55 : 0.95) * alpha * alphaMul})`;
-        cymCtx.lineWidth = width;
-        cymCtx.lineJoin = 'round';
+        cymCtx.strokeStyle = `rgba(212,175,55,${(1 - pulseAge) * 0.8})`;
+        cymCtx.lineWidth = 2;
         cymCtx.beginPath();
-        for (let t = 0; t <= Math.PI * 2 + 0.001; t += 0.02) {
-          const lx = Math.sin(2 * t + drift) * ampX * echo;
-          const ly = Math.sin(3 * t) * ampY * echo;
-          const mx = mirror ? -lx : lx;
-          const x = cx + mx * Math.cos(rotation) - ly * Math.sin(rotation);
-          const y = cy + mx * Math.sin(rotation) + ly * Math.cos(rotation);
-          if (t === 0) cymCtx.moveTo(x, y); else cymCtx.lineTo(x, y);
+        cymCtx.arc(cx, cy, R * (0.25 + pulseAge * 0.75), 0, Math.PI * 2);
+        cymCtx.stroke();
+      }
+      // Campo nodal u = A + c·B, con A/B los modos (2k,3k) y (3k,2k);
+      // arrastrar ↔ mueve c (la figura muta), ↕ escala k (complejidad).
+      const kBase = 1 + Math.min(3, Math.max(0, Math.log2(Math.max(20, n.freq) / 130))) * 0.55;
+      const k = kBase * fifthTouch.openness;
+      const m1 = 2 * k, m2 = 3 * k;
+      const cMix = Math.sin(phase * 0.35 + fifthTouch.phaseOffset);
+      const N = 76;
+      const cos1 = [], cos2 = [];
+      for (let i = 0; i <= N; i++) {
+        cos1.push(Math.cos(m1 * Math.PI * i / N));
+        cos2.push(Math.cos(m2 * Math.PI * i / N));
+      }
+      const val = (i, j) => cos1[i] * cos2[j] + cMix * cos2[i] * cos1[j];
+      const X = i => px + plate * i / N, Y = j => py + plate * j / N;
+      // Marching squares: contorno u = 0 como líneas suaves continuas
+      cymCtx.lineJoin = 'round'; cymCtx.lineCap = 'round';
+      [[4.2, 'rgba(245,239,224,0.16)'], [1.9, `hsla(${hueOf(n)}, 25%, 94%, ${n.idle ? 0.75 : 0.97})`]]
+      .forEach(([width, style]) => {
+        cymCtx.strokeStyle = style; cymCtx.lineWidth = width;
+        cymCtx.beginPath();
+        for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+          const v = [val(i, j), val(i + 1, j), val(i + 1, j + 1), val(i, j + 1)];
+          const pts = [];
+          const edge = (a, b, xa, ya, xb, yb) => {
+            if ((a < 0) !== (b < 0)) {
+              const t = a / (a - b);
+              pts.push([xa + (xb - xa) * t, ya + (yb - ya) * t]);
+            }
+          };
+          edge(v[0], v[1], X(i), Y(j), X(i + 1), Y(j));
+          edge(v[1], v[2], X(i + 1), Y(j), X(i + 1), Y(j + 1));
+          edge(v[3], v[2], X(i), Y(j + 1), X(i + 1), Y(j + 1));
+          edge(v[0], v[3], X(i), Y(j), X(i), Y(j + 1));
+          if (pts.length === 2) {
+            cymCtx.moveTo(pts[0][0], pts[0][1]); cymCtx.lineTo(pts[1][0], pts[1][1]);
+          } else if (pts.length === 4) {
+            cymCtx.moveTo(pts[0][0], pts[0][1]); cymCtx.lineTo(pts[1][0], pts[1][1]);
+            cymCtx.moveTo(pts[2][0], pts[2][1]); cymCtx.lineTo(pts[3][0], pts[3][1]);
+          }
         }
-        cymCtx.closePath();
         cymCtx.stroke();
       });
+      cymCtx.fillStyle = 'rgba(212,175,55,0.9)';
+      cymCtx.beginPath(); cymCtx.arc(cx, cy, 2.5, 0, Math.PI * 2); cymCtx.fill();
       return;
     }
     sources.forEach((n, idx) => {
@@ -2535,7 +2583,7 @@ function renderVisuals() {
   if (layers.cymatic) drawCymaticPattern(0, false, 1, 1);
 
   // Capa: caleidoscopio (el patrón repetido con simetría y espejo)
-  if (layers.kaleido) {
+  if (layers.kaleido && mode !== 'fifth') {
     const segments = parseInt(document.getElementById('kaleidoSegments').value, 10) || 8;
     for (let seg = 0; seg < segments; seg++) {
       drawCymaticPattern((seg / segments) * Math.PI * 2 + phase * 0.05, seg % 2 === 1, 0.82, 0.5);
@@ -2543,7 +2591,7 @@ function renderVisuals() {
   }
 
   // Capa: fractalidad (círculos recursivos en espiral áurea)
-  if (layers.fractal) {
+  if (layers.fractal && mode !== 'fifth') {
     const depth = parseInt(document.getElementById('fractalDepth').value, 10) || 3;
     const golden = Math.PI * (3 - Math.sqrt(5));
     function fractalBranch(x, y, r, level, angle, hue, alpha) {
