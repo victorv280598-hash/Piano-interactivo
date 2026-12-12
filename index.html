@@ -306,6 +306,7 @@
       <label>Modo Visual
         <select id="cymaticMode">
           <option value="nodal">Patrón Nodal (Chladni)</option>
+          <option value="fifth">5ª perfecta (3:2)</option>
           <option value="waves">Ondas Concéntricas</option>
           <option value="drops">Partículas / Gotas</option>
         </select>
@@ -323,6 +324,7 @@
       <label>Profundidad fractal<input type="range" id="fractalDepth" min="1" max="5" step="1" value="3"></label>
     </div>
     <canvas id="cymaticCanvas" width="320" height="170" role="img" aria-label="Patrones de cimática, ondas de agua, caleidoscopio y fractalidad"></canvas>
+    <div class="seq-status" id="cymaticReadout" aria-live="polite"></div>
   </details>
 
   <details class="card" data-card="analyzer" data-modes="explore lab">
@@ -1702,7 +1704,7 @@ function normalizePreset(input) {
   const allowedTunings = ['440', '432', 'matrix'];
   const allowedWaves = ['triangle', 'sine', 'sawtooth', 'square'];
   const allowedLfo = ['none', 'pitch', 'filter', 'amp'];
-  const allowedCymatic = ['nodal', 'waves', 'drops'];
+  const allowedCymatic = ['nodal', 'fifth', 'waves', 'drops'];
   const allowedScope = ['spectrum', 'wave', 'lissajous'];
   const steps = Array.isArray(sequencer.steps) ? sequencer.steps.slice(0, 128).map(step => {
     const midis = Array.isArray(step?.midis)
@@ -2380,7 +2382,9 @@ function renderVisuals() {
   }
   const mode = document.getElementById('cymaticMode').value;
   const gain = parseFloat(document.getElementById('cymaticGain').value);
-  const notes = Array.from(activeNotes.values());
+  const notes = Array.from(activeNotes.entries())
+    .sort((a, b) => a[0] - b[0])
+    .map(([midi, n]) => ({ midi, freq: n.freq }));
   const layers = {
     cymatic: document.getElementById('layerCymatic').checked,
     water: document.getElementById('layerWater').checked,
@@ -2390,9 +2394,19 @@ function renderVisuals() {
   const cx = w / 2, cy = h / 2;
   const maxR = Math.min(w, h) / 2 - 6;
   // Notas activas o, en reposo, una frecuencia suave de fondo para que las capas se vean
-  const sources = notes.length ? notes : [{ freq: 261.63, idle: true }];
+  const sources = notes.length ? notes : [{ midi: 48, freq: getFreq(48), idle: true }];
   const hueOf = n => (n.freq * 0.7) % 360;
   const shouldDrawCymatic = cymVisible && Object.values(layers).some(Boolean);
+  // 5ª perfecta justa: razón exacta 3:2 sobre la nota más grave (f × 1.5),
+  // no la quinta temperada 2^(7/12). 1200·log2(3/2) = 701.96 cents.
+  const fifthRoot = sources[0];
+  const fifthText = mode === 'fifth'
+    ? `5ª perfecta 3:2 · ${noteName(fifthRoot.midi)} ${fifthRoot.freq.toFixed(2)} Hz → ` +
+      `${noteName(fifthRoot.midi + 7)} ${(fifthRoot.freq * 1.5).toFixed(2)} Hz · 701.96 cents justa` +
+      (fifthRoot.idle ? ' · toca una nota y la figura nace de ella' : '')
+    : '';
+  const cymReadout = document.getElementById('cymaticReadout');
+  if (cymReadout && cymReadout.textContent !== fifthText) cymReadout.textContent = fifthText;
   if (shouldDrawCymatic) {
 
   // Capa: ondas de agua (anillos que se expanden e interfieren)
@@ -2420,6 +2434,31 @@ function renderVisuals() {
 
   // Patrón cimático base (nodal / ondas / gotas), reutilizable por el caleidoscopio
   function drawCymaticPattern(rotation, mirror, scale, alphaMul) {
+    if (mode === 'fifth') {
+      // Cimática de la 5ª perfecta: Lissajous 3:2 (la quinta completa 3 ciclos
+      // mientras la fundamental completa 2). Formas amplias y suaves, sin
+      // micro-patrones. Solo la nota más grave manda como fundamental.
+      const n = sources[0];
+      const ampX = maxR * 1.38 * scale, ampY = maxR * 0.80 * scale;
+      const drift = phase * 0.35;
+      [[1, 2.6, 0.95], [0.68, 1.6, 0.45]].forEach(([echo, width, alpha]) => {
+        cymCtx.strokeStyle = `hsla(${hueOf(n)}, 90%, 65%, ${(n.idle ? 0.55 : 0.95) * alpha * alphaMul})`;
+        cymCtx.lineWidth = width;
+        cymCtx.lineJoin = 'round';
+        cymCtx.beginPath();
+        for (let t = 0; t <= Math.PI * 2 + 0.001; t += 0.02) {
+          const lx = Math.sin(2 * t + drift) * ampX * echo;
+          const ly = Math.sin(3 * t) * ampY * echo;
+          const mx = mirror ? -lx : lx;
+          const x = cx + mx * Math.cos(rotation) - ly * Math.sin(rotation);
+          const y = cy + mx * Math.sin(rotation) + ly * Math.cos(rotation);
+          if (t === 0) cymCtx.moveTo(x, y); else cymCtx.lineTo(x, y);
+        }
+        cymCtx.closePath();
+        cymCtx.stroke();
+      });
+      return;
+    }
     sources.forEach((n, idx) => {
       const k = Math.log2(Math.max(20, n.freq) / 20) * 1.8;
       cymCtx.strokeStyle = `hsla(${hueOf(n)}, 90%, 60%, ${(n.idle ? 0.35 : 0.8) * alphaMul})`;
