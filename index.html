@@ -153,6 +153,8 @@
   .preset-grid{height:78px;scrollbar-width:thin;scrollbar-gutter:stable;overscroll-behavior-x:contain}
   canvas{contain:layout paint}
   #cymaticCanvas,#scopeCanvas{height:170px}
+  #cymaticCanvas{touch-action:none;cursor:grab}
+  #cymaticCanvas:active{cursor:grabbing}
   #geoCanvas{width:100%;height:auto;aspect-ratio:36/43}
   .telemetry .tel-box{min-height:46px}
   .telemetry .tel-box strong{display:block;height:1.25em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
@@ -323,7 +325,7 @@
       <label>Simetría caleidoscopio<input type="range" id="kaleidoSegments" min="4" max="16" step="2" value="8"></label>
       <label>Profundidad fractal<input type="range" id="fractalDepth" min="1" max="5" step="1" value="3"></label>
     </div>
-    <canvas id="cymaticCanvas" width="320" height="170" role="img" aria-label="Patrones de cimática, ondas de agua, caleidoscopio y fractalidad"></canvas>
+    <canvas id="cymaticCanvas" width="320" height="170" role="img" aria-label="Patrones de cimática interactivos: arrastra para cambiar la fase y la apertura de la quinta perfecta, toca para un pulso"></canvas>
     <div class="seq-status" id="cymaticReadout" aria-live="polite"></div>
   </details>
 
@@ -2194,6 +2196,50 @@ if ('ResizeObserver' in window) {
 window.addEventListener('resize', fitAllCanvases);
 window.addEventListener('orientationchange', fitAllCanvases);
 let phase = 0;
+// Interacción visual de la 5ª perfecta: arrastrar ↔ mueve la fase de la
+// figura 3:2, arrastrar ↕ abre/cierra su amplitud, un toque lanza un pulso
+// y doble toque reinicia fase y apertura.
+const fifthTouch = { phaseOffset: 0, openness: 1, pulseAt: -1e9,
+  pointerId: null, startX: 0, startY: 0, startAt: 0,
+  basePhase: 0, baseOpen: 1, x: 160, y: 85, active: false };
+function fifthPointerPos(e) {
+  const r = cymCanvas.getBoundingClientRect();
+  return { x: (e.clientX - r.left) * 320 / Math.max(1, r.width),
+           y: (e.clientY - r.top) * 170 / Math.max(1, r.height) };
+}
+cymCanvas.addEventListener('pointerdown', e => {
+  if (document.getElementById('cymaticMode').value !== 'fifth') return;
+  const pos = fifthPointerPos(e);
+  fifthTouch.pointerId = e.pointerId;
+  fifthTouch.startX = e.clientX; fifthTouch.startY = e.clientY;
+  fifthTouch.startAt = performance.now();
+  fifthTouch.basePhase = fifthTouch.phaseOffset;
+  fifthTouch.baseOpen = fifthTouch.openness;
+  fifthTouch.x = pos.x; fifthTouch.y = pos.y; fifthTouch.active = true;
+  try { cymCanvas.setPointerCapture(e.pointerId); } catch (_) {}
+});
+cymCanvas.addEventListener('pointermove', e => {
+  if (fifthTouch.pointerId !== e.pointerId) return;
+  const pos = fifthPointerPos(e);
+  fifthTouch.x = pos.x; fifthTouch.y = pos.y;
+  fifthTouch.phaseOffset = fifthTouch.basePhase + (e.clientX - fifthTouch.startX) * 0.012;
+  fifthTouch.openness = Math.min(1.35, Math.max(0.5,
+    fifthTouch.baseOpen - (e.clientY - fifthTouch.startY) * 0.004));
+});
+function fifthPointerEnd(e) {
+  if (fifthTouch.pointerId !== e.pointerId) return;
+  const moved = Math.hypot(e.clientX - fifthTouch.startX, e.clientY - fifthTouch.startY);
+  if (moved < 7 && performance.now() - fifthTouch.startAt < 350) {
+    fifthTouch.pulseAt = performance.now();
+  }
+  fifthTouch.pointerId = null; fifthTouch.active = false;
+}
+cymCanvas.addEventListener('pointerup', fifthPointerEnd);
+cymCanvas.addEventListener('pointercancel', fifthPointerEnd);
+cymCanvas.addEventListener('dblclick', () => {
+  fifthTouch.phaseOffset = 0; fifthTouch.openness = 1;
+  fifthTouch.pulseAt = performance.now();
+});
 // --- GEOMETRÍA INTERNA: LABERINTO DE CHAKRAS E INTERVALOS ---
 const CHAKRAS = [
   { n: 1, name: 'Raíz', color: '#ef1b1b' },
@@ -2403,7 +2449,8 @@ function renderVisuals() {
   const fifthText = mode === 'fifth'
     ? `5ª perfecta 3:2 · ${noteName(fifthRoot.midi)} ${fifthRoot.freq.toFixed(2)} Hz → ` +
       `${noteName(fifthRoot.midi + 7)} ${(fifthRoot.freq * 1.5).toFixed(2)} Hz · 701.96 cents justa` +
-      (fifthRoot.idle ? ' · toca una nota y la figura nace de ella' : '')
+      (fifthRoot.idle ? ' · toca una nota y la figura nace de ella' : '') +
+      ' · arrastra ↔ fase, ↕ apertura · toque: pulso · doble toque: reinicia'
     : '';
   const cymReadout = document.getElementById('cymaticReadout');
   if (cymReadout && cymReadout.textContent !== fifthText) cymReadout.textContent = fifthText;
@@ -2439,9 +2486,15 @@ function renderVisuals() {
       // mientras la fundamental completa 2). Formas amplias y suaves, sin
       // micro-patrones. Solo la nota más grave manda como fundamental.
       const n = sources[0];
-      const ampX = maxR * 1.38 * scale, ampY = maxR * 0.80 * scale;
-      const drift = phase * 0.35;
-      [[1, 2.6, 0.95], [0.68, 1.6, 0.45]].forEach(([echo, width, alpha]) => {
+      const ampX = maxR * 1.38 * scale / Math.sqrt(fifthTouch.openness);
+      const ampY = maxR * 0.80 * scale * fifthTouch.openness;
+      const drift = phase * 0.35 + fifthTouch.phaseOffset;
+      const echoes = [[1, 2.6, 0.95], [0.68, 1.6, 0.45]];
+      const pulseAge = (performance.now() - fifthTouch.pulseAt) / 900;
+      if (pulseAge >= 0 && pulseAge < 1) {
+        echoes.push([1 + pulseAge * 0.45, 2, (1 - pulseAge) * 0.75]);
+      }
+      echoes.forEach(([echo, width, alpha]) => {
         cymCtx.strokeStyle = `hsla(${hueOf(n)}, 90%, 65%, ${(n.idle ? 0.55 : 0.95) * alpha * alphaMul})`;
         cymCtx.lineWidth = width;
         cymCtx.lineJoin = 'round';
@@ -2521,6 +2574,14 @@ function renderVisuals() {
     });
   }
 
+  if (mode === 'fifth' && fifthTouch.active) {
+    const glow = cymCtx.createRadialGradient(
+      fifthTouch.x, fifthTouch.y, 0, fifthTouch.x, fifthTouch.y, 46);
+    glow.addColorStop(0, `hsla(${hueOf(sources[0])}, 95%, 72%, 0.35)`);
+    glow.addColorStop(1, 'hsla(0, 0%, 0%, 0)');
+    cymCtx.fillStyle = glow;
+    cymCtx.fillRect(fifthTouch.x - 46, fifthTouch.y - 46, 92, 92);
+  }
   }
 
   // --- Tarjeta 6: laberinto de chakras e intervalos ---
