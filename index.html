@@ -483,6 +483,7 @@ let ctx = null, masterGain, limiter, analyserL, analyserR, splitter, destStream,
 let recordedChunks = [], isRecording = false;
 const activeNotes = new Map();
 let currentCenterOctave = 4;
+let lastFifthRootMidi = 48; // última fundamental de la 5ª perfecta (C4 en reposo)
 const telemetryLog = [];
 function initAudio() {
   if (ctx) return;
@@ -532,7 +533,7 @@ for (let midi = 0; midi <= 120; midi++) {
   key.tabIndex = -1;
   if (isBlack) key.style.left = `${(whiteIndex * 38) - 12}px`;
   else whiteIndex++;
-  const start = e => { e.preventDefault(); noteOn(midi); };
+  const start = e => { e.preventDefault(); noteOn(midi, 'key'); };
   const stop = e => { e.preventDefault(); noteOff(midi); };
   key.addEventListener('pointerdown', start);
   key.addEventListener('pointerup', stop);
@@ -552,7 +553,7 @@ function scrollToOctave(oct) {
 }
 setTimeout(() => scrollToOctave(4), 100);
 
-function noteOn(midi) {
+function noteOn(midi, source) {
   initAudio();
   if (ctx.state === 'suspended') ctx.resume();
   if (activeNotes.has(midi)) return;
@@ -586,7 +587,23 @@ function noteOn(midi) {
   }
   osc.connect(filter); filter.connect(env); env.connect(masterGain);
   osc.start(now);
-  activeNotes.set(midi, { osc, env, lfo, freq });
+  // 5ª perfecta en sonido y visualización: en ese modo, la tecla suena con
+  // su quinta justa encima (f × 1.5 exacto, seno limpio más suave que la
+  // fundamental) y la placa dibuja el mismo intervalo 3:2.
+  let fifthOsc = null, fifthEnv = null;
+  if (source === 'key' && document.getElementById('cymaticMode').value === 'fifth') {
+    fifthOsc = ctx.createOscillator();
+    fifthEnv = ctx.createGain();
+    fifthOsc.type = 'sine';
+    fifthOsc.frequency.setValueAtTime(freq * 1.5, now);
+    fifthEnv.gain.setValueAtTime(0.0001, now);
+    fifthEnv.gain.linearRampToValueAtTime(0.22, now + A);
+    fifthEnv.gain.exponentialRampToValueAtTime(Math.max(0.001, 0.22 * S), now + A + D);
+    fifthOsc.connect(fifthEnv); fifthEnv.connect(masterGain);
+    fifthOsc.start(now);
+    lastFifthRootMidi = midi;
+  }
+  activeNotes.set(midi, { osc, env, lfo, freq, fifthOsc, fifthEnv });
   if (typeof seqCapture !== 'undefined' && seqCapture && !seqPlaying) {
     addStep(noteName(midi), [midi], parseFloat(document.getElementById('stepBeats').value) || 1);
   }
@@ -604,6 +621,12 @@ function noteOff(midi) {
   note.env.gain.exponentialRampToValueAtTime(0.0001, now + R);
   note.osc.stop(now + R + 0.05);
   if (note.lfo) note.lfo.stop(now + R + 0.05);
+  if (note.fifthOsc && note.fifthEnv) {
+    note.fifthEnv.gain.cancelScheduledValues(now);
+    note.fifthEnv.gain.setValueAtTime(Math.max(0.0001, note.fifthEnv.gain.value), now);
+    note.fifthEnv.gain.exponentialRampToValueAtTime(0.0001, now + R);
+    note.fifthOsc.stop(now + R + 0.05);
+  }
   activeNotes.delete(midi);
   const el = keyElements.get(midi);
   if (el) el.classList.remove('active');
@@ -615,7 +638,9 @@ function updateLiveDisplay() {
     disp.textContent = 'Sonando: —';
   } else {
     disp.textContent = 'Sonando: ' + Array.from(activeNotes.entries())
-      .map(([m, n]) => `${noteName(m)} (${n.freq.toFixed(1)} Hz)`).join(' · ');
+      .map(([m, n]) => n.fifthOsc
+        ? `${noteName(m)} + 5ª ${noteName(m + 7)} (${n.freq.toFixed(1)} → ${(n.freq * 1.5).toFixed(1)} Hz)`
+        : `${noteName(m)} (${n.freq.toFixed(1)} Hz)`).join(' · ');
   }
   if (window.__laboratorioConsolidationReady) updateDynamicStatus();
 }
@@ -2231,11 +2256,29 @@ function fifthPointerEnd(e) {
   const moved = Math.hypot(e.clientX - fifthTouch.startX, e.clientY - fifthTouch.startY);
   if (moved < 7 && performance.now() - fifthTouch.startAt < 350) {
     fifthTouch.pulseAt = performance.now();
+    playPerfectFifth();
   }
   fifthTouch.pointerId = null; fifthTouch.active = false;
 }
 cymCanvas.addEventListener('pointerup', fifthPointerEnd);
 cymCanvas.addEventListener('pointercancel', fifthPointerEnd);
+function playPerfectFifth() {
+  initAudio();
+  if (ctx.state === 'suspended') ctx.resume();
+  const now = ctx.currentTime;
+  const rootMidi = activeNotes.size
+    ? Math.min(...activeNotes.keys()) : lastFifthRootMidi;
+  const f = getFreq(rootMidi);
+  [[f, 0.28], [f * 1.5, 0.19]].forEach(([freq, peak]) => {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(freq, now);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(peak, now + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 1.8);
+    o.connect(g); g.connect(masterGain);
+    o.start(now); o.stop(now + 1.85);
+  });
+}
 cymCanvas.addEventListener('dblclick', () => {
   fifthTouch.phaseOffset = 0; fifthTouch.openness = 1;
   fifthTouch.pulseAt = performance.now();
@@ -2450,7 +2493,7 @@ function renderVisuals() {
     ? `5ª perfecta 3:2 · ${noteName(fifthRoot.midi)} ${fifthRoot.freq.toFixed(2)} Hz → ` +
       `${noteName(fifthRoot.midi + 7)} ${(fifthRoot.freq * 1.5).toFixed(2)} Hz · 701.96 cents justa` +
       (fifthRoot.idle ? ' · toca una nota y la figura nace de ella' : '') +
-      ' · arrastra ↔ fase, ↕ apertura · toque: pulso · doble toque: reinicia'
+      ' · suena con su 5ª justa · arrastra ↔ fase, ↕ complejidad · toca la placa: suena el intervalo'
     : '';
   const cymReadout = document.getElementById('cymaticReadout');
   if (cymReadout && cymReadout.textContent !== fifthText) cymReadout.textContent = fifthText;
