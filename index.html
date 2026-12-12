@@ -345,7 +345,7 @@
     <div class="telemetry">
       <div class="tel-box"><span>Frec. Pico</span><strong id="telPeak">0 Hz</strong></div>
       <div class="tel-box"><span>Centroide</span><strong id="telCentroid">0 Hz</strong></div>
-      <div class="tel-box"><span>Long. Onda</span><strong id="telWave">0 nm</strong></div>
+      <div class="tel-box"><span>Long. Onda</span><strong id="telWave">—</strong></div>
     </div>
   </details>
 
@@ -479,6 +479,15 @@
 
 <script>
 const AudioCtx = window.AudioContext || window.webkitAudioContext;
+function desbloquearAudio() {
+  const el = document.getElementById('dynamicStatus');
+  const listo = () => { if (el && /Cargando/.test(el.textContent)) el.textContent = 'Listo · Audio activo'; };
+  if (typeof ctx !== 'undefined' && ctx && ctx.state === 'suspended') {
+    ctx.resume().then(listo).catch(() => {});
+  } else listo();
+}
+['pointerdown', 'keydown', 'touchstart'].forEach(evt =>
+  window.addEventListener(evt, desbloquearAudio, { once: true, passive: true }));
 let ctx = null, masterGain, limiter, analyserL, analyserR, splitter, destStream, mediaRecorder;
 let recordedChunks = [], isRecording = false;
 const activeNotes = new Map();
@@ -2201,7 +2210,7 @@ function fitCanvasToBox(canvas) {
   if (!canvas) return;
   const rect = canvas.getBoundingClientRect();
   if (rect.width < 1 || rect.height < 1) return;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5); // tope móvil: 60 FPS con capas
   const targetW = Math.max(1, Math.round(rect.width * dpr));
   const targetH = Math.max(1, Math.round(rect.height * dpr));
   const cacheKey = targetW + 'x' + targetH;
@@ -2713,10 +2722,13 @@ function renderVisuals() {
     }
     const peakHz = maxIdx * (ctx.sampleRate / analyserL.fftSize);
     const centroid = sumMag > 0 ? sumWeighted / sumMag : 0;
-    const nm = peakHz > 0 ? (300000000 / (peakHz * 1e12)).toFixed(1) : 0;
+    // Longitud de onda acústica en aire a 20 °C: λ = 343 / f
+    const lambdaM = peakHz > 0 ? 343 / peakHz : 0;
+    const onda = lambdaM >= 1 ? lambdaM.toFixed(2) + ' m'
+      : lambdaM > 0 ? (lambdaM * 100).toFixed(1) + ' cm' : '—';
     document.getElementById('telPeak').textContent = `${peakHz.toFixed(1)} Hz`;
     document.getElementById('telCentroid').textContent = `${centroid.toFixed(1)} Hz`;
-    document.getElementById('telWave').textContent = `${nm} nm`;
+    document.getElementById('telWave').textContent = onda;
     if (peakHz > 20) {
       telemetryLog.push({ t: new Date().toISOString(), peakHz: peakHz.toFixed(2), centroid: centroid.toFixed(2) });
       if (telemetryLog.length > 5000) telemetryLog.splice(0, telemetryLog.length - 5000);
