@@ -152,7 +152,23 @@
   #dynamicHint{min-height:2.8em}
   .preset-grid{height:78px;scrollbar-width:thin;scrollbar-gutter:stable;overscroll-behavior-x:contain}
   canvas{contain:layout paint}
-  #cymaticCanvas,#scopeCanvas{height:170px}
+  #scopeCanvas{height:170px}
+  /* Fase 2: reorganización visual de Agua y patrones */
+  .hidden{display:none!important}
+  .control-row-split{display:grid;grid-template-columns:1fr 1.2fr;gap:8px;margin-bottom:8px}
+  .control-group{display:flex;flex-direction:column;gap:4px;font-size:.8rem;color:var(--muted)}
+  .control-group select,.control-group input[type="range"]{width:100%}
+  .label-header{display:flex;justify-content:space-between;gap:8px}
+  .layer-heading{margin:8px 0 5px;font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+  .layers-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .layer-toggle{justify-content:flex-start;padding:7px 10px}
+  .layer-toggle:has(input:checked){background:#1e3a5f;border-color:var(--accent);color:#e6f4ff}
+  .dynamic-sliders{display:grid;gap:6px;margin-top:8px}
+  .canvas-wrapper{width:100%;max-width:520px;margin:10px auto 0;aspect-ratio:4/3;background:#090b10;border:1px solid var(--border);border-radius:10px;overflow:hidden}
+  #cymaticCanvas{width:100%;height:100%;display:block}
+  .telemetry-bar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 10px;margin-top:8px;padding:7px 10px;border-radius:8px;background:var(--panel-alt);font-size:.8rem;color:var(--text);font-variant-numeric:tabular-nums}
+  .telemetry-bar .badge{color:var(--accent);font-weight:700;white-space:normal}
+  .telemetry-bar .tele-hint{flex-basis:100%;color:var(--muted);font-size:.74rem}
   #cymaticCanvas{touch-action:none;cursor:grab}
   #cymaticCanvas:active{cursor:grabbing}
   #geoCanvas{width:100%;height:auto;aspect-ratio:36/43}
@@ -305,8 +321,10 @@
 
   <details class="card" data-card="cymatic" data-modes="explore lab">
     <summary><span>Agua y patrones</span><small>cimática por capas</small></summary>
-    <div class="control-row">
-      <label>Modo Visual
+    <!-- Bloque 1: parámetros acústicos. La afinación global vive arriba y no
+         se duplica aquí para no crear controles contradictorios. -->
+    <div class="control-row-split">
+      <label class="control-group">Modo visual
         <select id="cymaticMode">
           <option value="nodal">Patrón Nodal (Chladni)</option>
           <option value="fifth">Intervalos justos (Chladni)</option>
@@ -314,7 +332,7 @@
           <option value="drops">Partículas / Gotas</option>
         </select>
       </label>
-      <label>Intervalo justo
+      <label class="control-group" id="group-interval">Intervalo justo
         <select id="intervalMode">
           <option value="unisono">Unísono (1:1)</option>
           <option value="octava">Octava (2:1)</option>
@@ -324,20 +342,45 @@
           <option value="terceram">3ª menor (6:5)</option>
         </select>
       </label>
-      <label>Intensidad<input type="range" id="cymaticGain" min="1" max="10" value="5"></label>
     </div>
-    <div class="layer-row">
-      <label class="layer-toggle"><input type="checkbox" id="layerCymatic" checked> Cimática</label>
-      <label class="layer-toggle"><input type="checkbox" id="layerWater" checked> Ondas de agua</label>
-      <label class="layer-toggle"><input type="checkbox" id="layerKaleido" checked> Caleidoscopio</label>
-      <label class="layer-toggle"><input type="checkbox" id="layerFractal" checked> Fractalidad</label>
+    <label class="control-group">
+      <span class="label-header"><span>Intensidad acústica</span><span id="cymaticGainVal">50%</span></span>
+      <input type="range" id="cymaticGain" min="1" max="10" value="5">
+    </label>
+    <!-- Bloque 2: capas con despliegue condicional. En intervalos justos la
+         placa va limpia y este bloque se oculta: nada activo sin efecto. -->
+    <div id="layersBlock">
+      <p class="layer-heading">Capas físicas · base</p>
+      <div class="layers-grid">
+        <label class="layer-toggle"><input type="checkbox" id="layerCymatic" checked> Cimática</label>
+        <label class="layer-toggle"><input type="checkbox" id="layerWater" checked> Ondas de agua</label>
+      </div>
+      <p class="layer-heading">Filtros geométricos · transformación</p>
+      <div class="layers-grid">
+        <label class="layer-toggle"><input type="checkbox" id="layerKaleido" checked> Caleidoscopio</label>
+        <label class="layer-toggle"><input type="checkbox" id="layerFractal" checked> Fractalidad</label>
+      </div>
+      <div class="dynamic-sliders">
+        <label class="control-group" id="group-kaleido">
+          <span class="label-header"><span>Simetría caleidoscopio</span><span id="kaleidoVal">8 ejes</span></span>
+          <input type="range" id="kaleidoSegments" min="4" max="16" step="2" value="8">
+        </label>
+        <label class="control-group" id="group-fractal">
+          <span class="label-header"><span>Profundidad fractal</span><span id="fractalVal">3 niveles</span></span>
+          <input type="range" id="fractalDepth" min="1" max="5" step="1" value="3">
+        </label>
+      </div>
     </div>
-    <div class="control-row">
-      <label>Simetría caleidoscopio<input type="range" id="kaleidoSegments" min="4" max="16" step="2" value="8"></label>
-      <label>Profundidad fractal<input type="range" id="fractalDepth" min="1" max="5" step="1" value="3"></label>
+    <!-- Bloque 3: lienzo 4/3 sin deformar la placa + telemetría flexible -->
+    <div class="canvas-wrapper">
+      <canvas id="cymaticCanvas" width="320" height="240" role="img" aria-label="Placa de Chladni interactiva de intervalos justos: arrastra para cambiar la fase y la complejidad, toca para escuchar el intervalo"></canvas>
     </div>
-    <canvas id="cymaticCanvas" width="320" height="170" role="img" aria-label="Placa de Chladni interactiva de intervalos justos: arrastra para cambiar la fase y la complejidad, toca para escuchar el intervalo"></canvas>
-    <div class="seq-status" id="cymaticReadout" aria-live="polite"></div>
+    <footer class="telemetry-bar" id="cymaticReadout" aria-live="polite">
+      <span class="badge" id="tele-interval">5ª perfecta (3:2)</span>
+      <span id="tele-freqs">C4 261.63 Hz → G4 392.44 Hz</span>
+      <span id="tele-modes">Modos: n=3, m=2</span>
+      <span class="tele-hint" id="tele-hint"></span>
+    </footer>
   </details>
 
   <details class="card" data-card="analyzer" data-modes="explore lab">
@@ -2018,6 +2061,7 @@ function applyVisualState(state) {
   setControlValue('kaleidoSegments', state.visuals.kaleidoscopeSegments);
   setControlValue('fractalDepth', state.visuals.fractalDepth);
   setControlValue('scopeMode', state.visuals.scopeMode);
+  if (typeof syncVisualControls === 'function') syncVisualControls();
 }
 function applySequencerState(state) {
   stopSequence();
@@ -2317,6 +2361,27 @@ updateUndoButton();
 updateDynamicStatus();
 
 
+function syncVisualControls() {
+  const mode = document.getElementById('cymaticMode').value;
+  const esIntervalos = mode === 'fifth';
+  document.getElementById('group-interval').classList.toggle('hidden', !esIntervalos);
+  document.getElementById('layersBlock').classList.toggle('hidden', esIntervalos);
+  document.getElementById('group-kaleido').classList.toggle(
+    'hidden', !document.getElementById('layerKaleido').checked);
+  document.getElementById('group-fractal').classList.toggle(
+    'hidden', !document.getElementById('layerFractal').checked);
+  document.getElementById('cymaticGainVal').textContent =
+    Math.round(parseFloat(document.getElementById('cymaticGain').value) * 10) + '%';
+  document.getElementById('kaleidoVal').textContent =
+    document.getElementById('kaleidoSegments').value + ' ejes';
+  document.getElementById('fractalVal').textContent =
+    document.getElementById('fractalDepth').value + ' niveles';
+}
+['cymaticMode', 'layerKaleido', 'layerFractal'].forEach(id =>
+  document.getElementById(id).addEventListener('change', syncVisualControls));
+['cymaticGain', 'kaleidoSegments', 'fractalDepth'].forEach(id =>
+  document.getElementById(id).addEventListener('input', syncVisualControls));
+syncVisualControls();
 const cymCanvas = document.getElementById('cymaticCanvas');
 const cymCtx = cymCanvas.getContext('2d');
 const scopeCanvas = document.getElementById('scopeCanvas');
@@ -2324,7 +2389,7 @@ const scopeCtx = scopeCanvas.getContext('2d');
 // Pantalla fija: el tamaño interno de cada canvas solo cambia cuando cambia
 // su caja CSS o el DPR (viewport/giro/apertura de tarjeta), nunca por frame o nota.
 const canvasLogicalSizes = new Map([
-  [cymCanvas, [320, 170]],
+  [cymCanvas, [320, 240]],
   [scopeCanvas, [320, 170]],
   [document.getElementById('geoCanvas'), [360, 430]]
 ]);
@@ -2358,11 +2423,11 @@ let phase = 0;
 // y doble toque reinicia fase y apertura.
 const fifthTouch = { phaseOffset: 0, openness: 1, pulseAt: -1e9,
   pointerId: null, startX: 0, startY: 0, startAt: 0,
-  basePhase: 0, baseOpen: 1, x: 160, y: 85, active: false };
+  basePhase: 0, baseOpen: 1, x: 160, y: 120, active: false };
 function fifthPointerPos(e) {
   const r = cymCanvas.getBoundingClientRect();
   return { x: (e.clientX - r.left) * 320 / Math.max(1, r.width),
-           y: (e.clientY - r.top) * 170 / Math.max(1, r.height) };
+           y: (e.clientY - r.top) * 240 / Math.max(1, r.height) };
 }
 cymCanvas.addEventListener('pointerdown', e => {
   if (document.getElementById('cymaticMode').value !== 'fifth') return;
@@ -2596,7 +2661,7 @@ function renderVisuals() {
   requestAnimationFrame(renderVisuals);
   if (document.hidden) return;
   phase += reducedMotionQuery.matches ? (activeNotes.size ? 0.005 : 0) : 0.04;
-  const w = 320, h = 170;
+  const w = 320, h = 240;
   const cymVisible = isCanvasVisible(cymCanvas);
   if (cymVisible) {
     cymCtx.setTransform(cymCanvas.width / w, 0, 0, cymCanvas.height / h, 0, 0);
@@ -2626,15 +2691,25 @@ function renderVisuals() {
   const claveIntervalo = intervaloActivo();
   const ivActivo = INTERVALOS[claveIntervalo];
   const acActivo = calcularAcusticaVisual(fifthRoot.midi, claveIntervalo);
-  const fifthText = mode === 'fifth'
-    ? `${ivActivo.nombre} · ${noteName(fifthRoot.midi)} ${acActivo.f1.toFixed(2)} Hz → ` +
-      `${noteName(fifthRoot.midi + ivActivo.semitonos)} ${acActivo.f2.toFixed(2)} Hz · ` +
-      `${acActivo.cents.toFixed(2)} cents justa · Chladni n=${acActivo.chladni.n} m=${acActivo.chladni.m}` +
-      (fifthRoot.idle ? ' · toca una nota y la figura nace de ella' : '') +
-      ' · arrastra ↔ fase, ↕ complejidad · toca la placa: suena el intervalo'
-    : '';
   const cymReadout = document.getElementById('cymaticReadout');
-  if (cymReadout && cymReadout.textContent !== fifthText) cymReadout.textContent = fifthText;
+  if (cymReadout) {
+    cymReadout.classList.toggle('hidden', mode !== 'fifth');
+    if (mode === 'fifth') {
+      const setText = (id, text) => {
+        const el = document.getElementById(id);
+        if (el && el.textContent !== text) el.textContent = text;
+      };
+      setText('tele-interval', ivActivo.nombre);
+      setText('tele-freqs',
+        `${noteName(fifthRoot.midi)} ${acActivo.f1.toFixed(2)} Hz → ` +
+        `${noteName(fifthRoot.midi + ivActivo.semitonos)} ${acActivo.f2.toFixed(2)} Hz`);
+      setText('tele-modes',
+        `${acActivo.cents.toFixed(2)} cents · Modos: n=${acActivo.chladni.n}, m=${acActivo.chladni.m}`);
+      setText('tele-hint',
+        (fifthRoot.idle ? 'Toca una nota y la figura nace de ella · ' : '') +
+        'Arrastra ↔ fase, ↕ complejidad · Toca la placa: suena el intervalo');
+    }
+  }
   if (shouldDrawCymatic) {
 
   // Capa: ondas de agua (anillos que se expanden e interfieren)
