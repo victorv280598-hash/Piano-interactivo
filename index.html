@@ -267,6 +267,7 @@
         </select>
       </label>
       <label>Filtro Paso Bajo (Hz)<input type="number" id="filterFreq" value="3200" min="100" max="18000" step="100"></label>
+      <label>Volumen maestro<input type="range" id="masterVolume" min="0" max="1" step="0.01" value="0.65"></label>
     </div>
     <div class="control-row">
       <label>Ataque (s)<input type="number" id="adsrA" value="0.02" min="0.005" max="2" step="0.01"></label>
@@ -284,7 +285,7 @@
         </select>
       </label>
       <label>Frecuencia LFO (Hz)<input type="number" id="lfoRate" value="4.5" min="0.1" max="25" step="0.1"></label>
-      <label>Profundidad LFO<input type="number" id="lfoDepth" value="15" min="0" max="500" step="5"></label>
+      <label>Profundidad LFO (cents en tono)<input type="number" id="lfoDepth" value="15" min="0" max="500" step="5"></label>
     </div>
   </details>
 
@@ -308,9 +309,19 @@
       <label>Modo Visual
         <select id="cymaticMode">
           <option value="nodal">Patrón Nodal (Chladni)</option>
-          <option value="fifth">5ª perfecta (3:2)</option>
+          <option value="fifth">Intervalos justos (Chladni)</option>
           <option value="waves">Ondas Concéntricas</option>
           <option value="drops">Partículas / Gotas</option>
+        </select>
+      </label>
+      <label>Intervalo justo
+        <select id="intervalMode">
+          <option value="unisono">Unísono (1:1)</option>
+          <option value="octava">Octava (2:1)</option>
+          <option value="quinta" selected>5ª perfecta (3:2)</option>
+          <option value="cuarta">4ª justa (4:3)</option>
+          <option value="terceraM">3ª mayor (5:4)</option>
+          <option value="terceram">3ª menor (6:5)</option>
         </select>
       </label>
       <label>Intensidad<input type="range" id="cymaticGain" min="1" max="10" value="5"></label>
@@ -325,7 +336,7 @@
       <label>Simetría caleidoscopio<input type="range" id="kaleidoSegments" min="4" max="16" step="2" value="8"></label>
       <label>Profundidad fractal<input type="range" id="fractalDepth" min="1" max="5" step="1" value="3"></label>
     </div>
-    <canvas id="cymaticCanvas" width="320" height="170" role="img" aria-label="Patrones de cimática interactivos: arrastra para cambiar la fase y la apertura de la quinta perfecta, toca para un pulso"></canvas>
+    <canvas id="cymaticCanvas" width="320" height="170" role="img" aria-label="Placa de Chladni interactiva de intervalos justos: arrastra para cambiar la fase y la complejidad, toca para escuchar el intervalo"></canvas>
     <div class="seq-status" id="cymaticReadout" aria-live="polite"></div>
   </details>
 
@@ -497,12 +508,18 @@ const telemetryLog = [];
 function initAudio() {
   if (ctx) return;
   ctx = new AudioCtx();
-  masterGain = ctx.createGain(); masterGain.gain.value = 0.65;
+  masterGain = ctx.createGain();
+  masterGain.gain.value = parseFloat(document.getElementById('masterVolume').value) || 0.65;
+  // Limitador suave (DynamicsCompressor no es true-peak): umbral bajo,
+  // ratio alto, knee 0 y ataque rápido para contener la polifonía.
   limiter = ctx.createDynamicsCompressor();
-  limiter.threshold.value = -6; limiter.ratio.value = 12;
+  limiter.threshold.value = -9; limiter.knee.value = 0;
+  limiter.ratio.value = 20; limiter.attack.value = 0.001;
+  limiter.release.value = 0.12;
   splitter = ctx.createChannelSplitter(2);
   analyserL = ctx.createAnalyser(); analyserR = ctx.createAnalyser();
-  analyserL.fftSize = 1024; analyserR.fftSize = 1024;
+  analyserL.fftSize = 4096; analyserR.fftSize = 4096;
+  analyserL.smoothingTimeConstant = 0.45; analyserR.smoothingTimeConstant = 0.45;
   masterGain.connect(limiter);
   limiter.connect(ctx.destination);
   limiter.connect(splitter);
@@ -511,6 +528,14 @@ function initAudio() {
   destStream = ctx.createMediaStreamDestination();
   limiter.connect(destStream);
 }
+function updateMasterHeadroom() {
+  if (!ctx || !masterGain) return;
+  const base = parseFloat(document.getElementById('masterVolume').value);
+  const vol = Number.isFinite(base) ? base : 0.65;
+  const voces = Math.max(1, activeNotes.size);
+  masterGain.gain.setTargetAtTime(vol / Math.sqrt(voces), ctx.currentTime, 0.03);
+}
+document.getElementById('masterVolume').addEventListener('input', updateMasterHeadroom);
 // Índice de semitono: 0 = C0, 48 = C4, 57 = A4, 120 = C10
 const NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 const Q_LABELS = ['Q0','Q-5','Q+2','Q-3','Q+4','Q-1','Q-6','Q+1','Q-4','Q+3','Q-2','Q+5'];
@@ -525,6 +550,57 @@ function getFreq(midi) {
 }
 function getHexColor(midi) { return `hsl(${(midi * 29) % 360}, 90%, 55%)`; }
 function noteName(midi) { return NOTE_NAMES[midi % 12] + Math.floor(midi / 12); }
+
+// Intervalos en entonación justa (código de Victor). semitonos solo nombra la
+// nota destino; lados dibuja la geometría dorada de cada intervalo.
+const INTERVALOS = {
+  "unisono": { nombre: "Unísono (1:1)", p: 1, q: 1, semitonos: 0, lados: 0 },
+  "octava":  { nombre: "Octava (2:1)", p: 2, q: 1, semitonos: 12, lados: 2 },
+  "quinta":  { nombre: "5ª perfecta (3:2)", p: 3, q: 2, semitonos: 7, lados: 5 },
+  "cuarta":  { nombre: "4ª justa (4:3)", p: 4, q: 3, semitonos: 5, lados: 4 },
+  "terceraM":{ nombre: "3ª mayor (5:4)", p: 5, q: 4, semitonos: 4, lados: 5 },
+  "terceram":{ nombre: "3ª menor (6:5)", p: 6, q: 5, semitonos: 3, lados: 6 }
+};
+function intervaloActivo() {
+  const el = document.getElementById('intervalMode');
+  return el && INTERVALOS[el.value] ? el.value : 'quinta';
+}
+// midiBase es el índice del piano (C4 = 48, A4 = 57; en MIDI estándar sería
+// 60/69). f1 sale de getFreq: respeta la afinación activa 440/432/matriz.
+function calcularAcusticaVisual(midiBase, claveIntervalo = "quinta") {
+  const f1 = getFreq(midiBase);
+  const { p, q, nombre } = INTERVALOS[claveIntervalo] || INTERVALOS.quinta;
+  const razon = p / q;
+  const f2 = f1 * razon;
+  // Densidad de nodos según registro (tope 4 para que la placa no se sature)
+  const factorRegistro = Math.min(4, Math.max(1, Math.floor(Math.log2(f1 / 130.81))));
+  let n = p * factorRegistro;
+  let m = q * factorRegistro;
+  if (n === m) { n = 2 * factorRegistro; m = 1 * factorRegistro; }
+  // Ondas en aire (c = 343 m/s a 20 °C, mismo criterio que la telemetría λ):
+  // λ = c/f en metros, k = 2πf/c en rad/m. La velocidad de fase en aire es
+  // c para ambas frecuencias; la razón p:q es adimensional, no una velocidad.
+  const cAire = 343;
+  const k1 = 2 * Math.PI * f1 / cAire;
+  const k2 = 2 * Math.PI * f2 / cAire;
+  return {
+    f1: Number(f1.toFixed(2)),
+    f2: Number(f2.toFixed(2)),
+    razon,
+    razonText: `${p}:${q}`,
+    nombreIntervalo: nombre,
+    cents: Number((1200 * Math.log2(razon)).toFixed(2)),
+    chladni: { n, m },
+    ondas: { k1, k2, lambda1: cAire / f1, lambda2: cAire / f2,
+             velocidadFase: cAire } // m/s, aire a 20 °C
+  };
+}
+// Ejemplo D5 (índice 62) en 440, 5ª perfecta: f1 = 440·2^(5/12) = 587.3295…,
+// f2 = f1·3/2 = 880.9943… → 880.99 a 2 decimales (881.00 sería doble
+// redondeo desde 587.33). n=6, m=4. Nota: n/m son índices del patrón nodal
+// representativo; la eigenfrecuencia real de una placa depende de material,
+// espesor, borde y punto de excitación, no solo de p:q.
+window.__acusticaVisual = { INTERVALOS, calcularAcusticaVisual };
 
 const pianoKeysEl = document.getElementById('pianoKeys');
 const keyElements = new Map();
@@ -573,46 +649,74 @@ function noteOn(midi, source) {
   const env = ctx.createGain();
   osc.type = document.getElementById('waveType').value;
   osc.frequency.setValueAtTime(freq, now);
-  filter.type = 'lowpass';
-  filter.frequency.setValueAtTime(parseFloat(document.getElementById('filterFreq').value), now);
+  // Seguimiento de filtro (key tracking 50%): el corte sube con la nota para
+  // no atenuar fundamentales agudas; Q Butterworth 0.707.
+  const cutoffBase = parseFloat(document.getElementById('filterFreq').value) || 3200;
+  const cutoff = Math.min(18000, Math.max(200, cutoffBase * Math.sqrt(freq / 261.63)));
+  filter.type = 'lowpass'; filter.Q.value = 0.707;
+  filter.frequency.setValueAtTime(cutoff, now);
   const A = parseFloat(document.getElementById('adsrA').value);
   const D = parseFloat(document.getElementById('adsrD').value);
   const S = parseFloat(document.getElementById('adsrS').value);
+  // Compensación por RMS de forma de onda: igual pico no es igual sonoridad.
+  const waveGain = { sine: 1, triangle: 1.1, sawtooth: 0.85, square: 0.7 }[osc.type] || 1;
+  const peak = 0.34 * waveGain;
   env.gain.setValueAtTime(0.0001, now);
-  env.gain.linearRampToValueAtTime(0.4, now + A);
-  env.gain.exponentialRampToValueAtTime(Math.max(0.001, 0.4 * S), now + A + D);
+  env.gain.linearRampToValueAtTime(peak, now + A);
+  env.gain.exponentialRampToValueAtTime(Math.max(0.001, peak * S), now + A + D);
+  const trem = ctx.createGain(); trem.gain.value = 1;
   const lfoTarget = document.getElementById('lfoTarget').value;
-  let lfo = null;
+  const lfoDepth = parseFloat(document.getElementById('lfoDepth').value) || 0;
+  let lfo = null, lfoGain = null;
   if (lfoTarget !== 'none') {
     lfo = ctx.createOscillator();
-    const lfoGain = ctx.createGain();
+    lfoGain = ctx.createGain();
     lfo.frequency.value = parseFloat(document.getElementById('lfoRate').value);
-    lfoGain.gain.value = parseFloat(document.getElementById('lfoDepth').value);
     lfo.connect(lfoGain);
-    if (lfoTarget === 'pitch') lfoGain.connect(osc.frequency);
-    if (lfoTarget === 'filter') lfoGain.connect(filter.frequency);
-    if (lfoTarget === 'amp') { lfoGain.gain.value = 0.2; lfoGain.connect(env.gain); }
+    if (lfoTarget === 'pitch') {
+      lfoGain.gain.value = lfoDepth; // cents vía detune, igual en todo el teclado
+      lfoGain.connect(osc.detune);
+    } else if (lfoTarget === 'filter') {
+      lfoGain.gain.value = Math.min(lfoDepth * 20, cutoff * 0.9); // Hz, sin cruzar a negativo
+      lfoGain.connect(filter.frequency);
+    } else if (lfoTarget === 'amp') {
+      const depthAmp = Math.min(0.9, lfoDepth / 100);
+      trem.gain.value = 1 - depthAmp / 2;
+      lfoGain.gain.value = depthAmp / 2; // nunca lleva la ganancia a negativo
+      lfoGain.connect(trem.gain);
+    }
     lfo.start(now);
   }
-  osc.connect(filter); filter.connect(env); env.connect(masterGain);
+  osc.connect(filter); filter.connect(env); env.connect(trem); trem.connect(masterGain);
   osc.start(now);
-  // 5ª perfecta en sonido y visualización: en ese modo, la tecla suena con
-  // su quinta justa encima (f × 1.5 exacto, seno limpio más suave que la
-  // fundamental) y la placa dibuja el mismo intervalo 3:2.
-  let fifthOsc = null, fifthEnv = null;
+  // Intervalo justo en sonido y visualización: en ese modo la tecla suena
+  // con su intervalo exacto p:q encima (seno limpio, más suave) y la placa
+  // dibuja los modos de Chladni del mismo intervalo.
+  let fifthOsc = null, fifthEnv = null, intervalClave = null;
   if (source === 'key' && document.getElementById('cymaticMode').value === 'fifth') {
-    fifthOsc = ctx.createOscillator();
-    fifthEnv = ctx.createGain();
-    fifthOsc.type = 'sine';
-    fifthOsc.frequency.setValueAtTime(freq * 1.5, now);
-    fifthEnv.gain.setValueAtTime(0.0001, now);
-    fifthEnv.gain.linearRampToValueAtTime(0.22, now + A);
-    fifthEnv.gain.exponentialRampToValueAtTime(Math.max(0.001, 0.22 * S), now + A + D);
-    fifthOsc.connect(fifthEnv); fifthEnv.connect(masterGain);
-    fifthOsc.start(now);
+    intervalClave = intervaloActivo();
+    const ac = calcularAcusticaVisual(midi, intervalClave);
     lastFifthRootMidi = midi;
+    if (ac.razon > 1 && freq * ac.razon < ctx.sampleRate * 0.475) {
+      fifthOsc = ctx.createOscillator();
+      fifthEnv = ctx.createGain();
+      fifthOsc.type = 'sine';
+      fifthOsc.frequency.setValueAtTime(freq * ac.razon, now);
+      fifthEnv.gain.setValueAtTime(0.0001, now);
+      fifthEnv.gain.linearRampToValueAtTime(0.22, now + A);
+      fifthEnv.gain.exponentialRampToValueAtTime(Math.max(0.001, 0.22 * S), now + A + D);
+      const fifthFilter = ctx.createBiquadFilter();
+      fifthFilter.type = 'lowpass'; fifthFilter.Q.value = 0.707;
+      fifthFilter.frequency.setValueAtTime(
+        Math.min(18000, Math.max(200, cutoffBase * Math.sqrt(freq * ac.razon / 261.63))), now);
+      fifthOsc.connect(fifthFilter); fifthFilter.connect(fifthEnv);
+      fifthEnv.connect(masterGain);
+      if (lfo && lfoGain && lfoTarget === 'pitch') lfoGain.connect(fifthOsc.detune);
+      fifthOsc.start(now);
+    }
   }
-  activeNotes.set(midi, { osc, env, lfo, freq, fifthOsc, fifthEnv });
+  activeNotes.set(midi, { osc, env, lfo, freq, fifthOsc, fifthEnv, intervalClave });
+  updateMasterHeadroom();
   if (typeof seqCapture !== 'undefined' && seqCapture && !seqPlaying) {
     addStep(noteName(midi), [midi], parseFloat(document.getElementById('stepBeats').value) || 1);
   }
@@ -637,6 +741,7 @@ function noteOff(midi) {
     note.fifthOsc.stop(now + R + 0.05);
   }
   activeNotes.delete(midi);
+  updateMasterHeadroom();
   const el = keyElements.get(midi);
   if (el) el.classList.remove('active');
   updateLiveDisplay();
@@ -647,9 +752,12 @@ function updateLiveDisplay() {
     disp.textContent = 'Sonando: —';
   } else {
     disp.textContent = 'Sonando: ' + Array.from(activeNotes.entries())
-      .map(([m, n]) => n.fifthOsc
-        ? `${noteName(m)} + 5ª ${noteName(m + 7)} (${n.freq.toFixed(1)} → ${(n.freq * 1.5).toFixed(1)} Hz)`
-        : `${noteName(m)} (${n.freq.toFixed(1)} Hz)`).join(' · ');
+      .map(([m, n]) => {
+        if (!n.intervalClave) return `${noteName(m)} (${n.freq.toFixed(1)} Hz)`;
+        const iv = INTERVALOS[n.intervalClave];
+        return `${noteName(m)} + ${iv.nombre} ${noteName(m + iv.semitonos)} ` +
+          `(${n.freq.toFixed(1)} → ${(n.freq * iv.p / iv.q).toFixed(1)} Hz)`;
+      }).join(' · ');
   }
   if (window.__laboratorioConsolidationReady) updateDynamicStatus();
 }
@@ -662,9 +770,13 @@ function updateBinauralButton() {
 }
 function stopBinaural() {
   if (binNodes) {
-    binNodes.oscL.stop();
-    binNodes.oscR.stop();
-    binNodes = null;
+    const nodes = binNodes; binNodes = null;
+    const now = ctx.currentTime;
+    nodes.gain.gain.cancelScheduledValues(now);
+    nodes.gain.gain.setValueAtTime(nodes.gain.gain.value, now);
+    nodes.gain.gain.linearRampToValueAtTime(0.0001, now + 0.3);
+    nodes.oscL.stop(now + 0.35);
+    nodes.oscR.stop(now + 0.35);
   }
   updateBinauralButton();
 }
@@ -676,15 +788,17 @@ function startBinaural() {
   const oscL = ctx.createOscillator(), oscR = ctx.createOscillator();
   const panL = ctx.createStereoPanner(), panR = ctx.createStereoPanner();
   const gain = ctx.createGain();
-  oscL.frequency.value = base;
-  oscR.frequency.value = base + beat;
+  const microFactor = Math.pow(2, (parseFloat(document.getElementById('microCents').value) || 0) / 1200);
+  oscL.frequency.value = base * microFactor;
+  oscR.frequency.value = base * microFactor + beat;
   panL.pan.value = -1; panR.pan.value = 1;
-  gain.gain.value = 0.18;
+  gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+  gain.gain.linearRampToValueAtTime(0.12, ctx.currentTime + 0.4);
   oscL.connect(panL); panL.connect(gain);
   oscR.connect(panR); panR.connect(gain);
   gain.connect(masterGain);
   oscL.start(); oscR.start();
-  binNodes = { oscL, oscR };
+  binNodes = { oscL, oscR, gain };
   updateBinauralButton();
 }
 document.getElementById('toggleBinauralBtn').onclick = function() {
@@ -975,7 +1089,8 @@ const ORCH_CATALOG = [
 // (MIDI estándar = índice + 12). range = tesitura útil SONORA [grave, aguda];
 // transpose = semitonos que el instrumento suena respecto a lo escrito
 // (clarinete/trompeta en Si♭: -2; trompa en Fa: -7; flautín: +12) y se compensa
-// para que suene la nota del arreglo; cents = 0 en todos: fidelidad de frecuencia 99.999% (error ≤0.001% = 0.0173 cents);
+// para que suene la nota del arreglo; cents = 0 en todos y la desafinación
+// del usuario se aplica igual que en el piano (misma referencia, sin recorte);
 // gainCal = ganancia calibrada para igualar sonoridad percibida por familia.
 const ORCH_CALIBRATION = {
   'violin':            { range:[43,88], transpose:0,  cents:0,  gainCal:1.00 },
@@ -1012,7 +1127,7 @@ function orchReferenceA4(mode) {
 }
 // f = A4 * 2^((midi-69)/12) en MIDI estándar; aquí índice = midi - 12 (A4 = 57).
 function orchFreqFor(inst, soundingIdx, a4Ref, microCents) {
-  const cents = Math.max(-0.0173, Math.min(0.0173, (inst ? inst.cents : 0) + (microCents || 0)));
+  const cents = Math.max(-100, Math.min(100, (inst ? inst.cents : 0) + (microCents || 0)));
   return a4Ref * Math.pow(2, (soundingIdx - 57) / 12) * Math.pow(2, cents / 1200);
 }
 function orchWrittenIdx(inst, soundingIdx) { return soundingIdx - inst.transpose; }
@@ -1159,7 +1274,9 @@ function orchActiveA4() {
 }
 function orchCalibStatusText() {
   const a4 = orchActiveA4();
-  return 'Fidelidad 99.999% · A4 = ' + (Number.isInteger(a4) ? a4 : a4.toFixed(2)) + ' Hz · error ≤0.001% (0.0173 cents)';
+  const micro = parseFloat(document.getElementById('microCents').value) || 0;
+  return 'Referencia A4 = ' + (Number.isInteger(a4) ? a4 : a4.toFixed(2)) +
+    ' Hz · desafinación ' + (micro >= 0 ? '+' : '') + micro + ' cents, igual en piano y orquesta';
 }
 function orchUpdateCalibStatus() {
   const el = document.getElementById('orchCalibStatus');
@@ -1172,14 +1289,16 @@ function orchNote(inst, midi, start, dur, vol, pan, opts) {
   const out = ctx.createGain(); out.gain.value = vol;
   const panner = ctx.createStereoPanner(); panner.pan.value = pan;
   const filter = ctx.createBiquadFilter();
-  filter.type = 'lowpass'; filter.frequency.value = inst.filter;
+  filter.type = 'lowpass'; filter.Q.value = 0.707;
+  filter.frequency.value = Math.min(18000, Math.max(inst.filter, freq * 2));
   filter.connect(out); out.connect(panner); panner.connect(orchGain);
   const pluck = ['arpa','guitarra-clasica','guitarra-acustica','cuenco','diapason'].includes(inst.id);
-  const partials = inst.id === 'cuenco' ? [[1,0.65],[2.74,0.25],[5.43,0.12]]
+  const partials = inst.id === 'cuenco' ? [[1,0.8],[2,0.18]] // seno + poca octava, limpio
     : inst.id === 'diapason' ? [[1,1]]
     : inst.id === 'bansuri' ? [[1,0.82],[2,0.13],[3,0.03]]
     : pluck ? [[1,0.7],[2,0.22],[3,0.08]] : [[1,1]];
-  partials.forEach(([mult, gain]) => {
+  partials.filter(([mult]) => freq * mult < ctx.sampleRate * 0.475)
+  .forEach(([mult, gain]) => {
     const osc = ctx.createOscillator();
     osc.type = inst.wave; osc.detune.value = 0; osc.frequency.setValueAtTime(freq * mult, start);
     const env = ctx.createGain();
@@ -1194,7 +1313,7 @@ function orchNote(inst, midi, start, dur, vol, pan, opts) {
     if (inst.vibrato && !(opts && opts.pure)) {
       const lfo = ctx.createOscillator(), lfoGain = ctx.createGain();
       lfo.frequency.value = inst.vibrato;
-      // Bansuri: vibrato real tardío (±5 cents aprox.); los demás quedan en ≤0.001% por la fidelidad 99.999%.
+      // Bansuri: vibrato real tardío (±5 cents aprox.); los demás, vibrato mínimo.
       const vibDepth = inst.id === 'bansuri' ? 0.003 : 0.00001;
       lfoGain.gain.setValueAtTime(0, start);
       lfoGain.gain.linearRampToValueAtTime(freq * vibDepth, start + 0.45);
@@ -1229,7 +1348,7 @@ function orchPlay() {
   initAudio();
   if (ctx.state === 'suspended') ctx.resume();
   orchStop();
-  orchGain = ctx.createGain(); orchGain.gain.value = 0.85; orchGain.connect(masterGain);
+  orchGain = ctx.createGain(); orchGain.gain.value = 0.6; orchGain.connect(masterGain);
   const beat = 60 / arr.bpm;
   const t0 = ctx.currentTime + 0.08;
   arr.assignments.forEach(a => {
@@ -1250,7 +1369,7 @@ function orchCalibrate() {
   const chosen = ids.length
     ? ORCH_CATALOG.filter(i => ids.includes(i.id))
     : ORCH_CATALOG.slice();
-  orchGain = ctx.createGain(); orchGain.gain.value = 0.85; orchGain.connect(masterGain);
+  orchGain = ctx.createGain(); orchGain.gain.value = 0.6; orchGain.connect(masterGain);
   orchCalibrating = true;
   const btn = document.getElementById('orchCalibrateBtn');
   const status = document.getElementById('orchCalibStatus');
@@ -1262,9 +1381,9 @@ function orchCalibrate() {
     orchCalibTimers.push(setTimeout(() => {
       const ref = orchReferenceIdx(inst);
       const freq = orchFreqFor(inst, ref, a4, micro);
-      const cents = Math.max(-0.0173, Math.min(0.0173, inst.cents + micro));
+      const cents = Math.max(-100, Math.min(100, inst.cents + micro));
       status.textContent = 'Calibrando: ' + inst.name + ' · ' + noteName(ref) + ' · ' +
-        freq.toFixed(4) + ' Hz · ' + (cents >= 0 ? '+' : '') + cents.toFixed(4) + ' cents · 99.999%';
+        freq.toFixed(4) + ' Hz · ' + (cents >= 0 ? '+' : '') + cents.toFixed(2) + ' cents';
       orchNote(inst, ref, ctx.currentTime + 0.03, 0.45, 0.20 * inst.gainCal, 0, { pure: true });
     }, i * stepMs));
   });
@@ -1388,6 +1507,7 @@ function makePreset(config) {
     },
     visuals: {
       cymaticMode: visual.mode || 'waves',
+      interval: visual.interval || 'quinta',
       gain: visual.gain ?? 5,
       layers: {
         cymatic: true,
@@ -1785,6 +1905,7 @@ function normalizePreset(input) {
     },
     visuals: {
       cymaticMode: allowedCymatic.includes(visuals.cymaticMode) ? visuals.cymaticMode : fallback.visuals.cymaticMode,
+      interval: INTERVALOS[visuals.interval] ? visuals.interval : 'quinta',
       gain: clampNumber(visuals.gain, 1, 10, fallback.visuals.gain),
       layers: {
         cymatic: layers.cymatic !== false,
@@ -1840,6 +1961,7 @@ function captureState(meta = {}) {
     },
     visuals: {
       cymaticMode: document.getElementById('cymaticMode').value,
+      interval: intervaloActivo(),
       gain: parseFloat(document.getElementById('cymaticGain').value),
       layers: {
         cymatic: document.getElementById('layerCymatic').checked,
@@ -1885,6 +2007,7 @@ function applySoundState(state) {
 }
 function applyVisualState(state) {
   setControlValue('cymaticMode', state.visuals.cymaticMode);
+  setControlValue('intervalMode', state.visuals.interval || 'quinta');
   setControlValue('cymaticGain', state.visuals.gain);
   document.getElementById('layerCymatic').checked = state.visuals.layers.cymatic;
   document.getElementById('layerWater').checked = state.visuals.layers.water;
@@ -2265,20 +2388,22 @@ function fifthPointerEnd(e) {
   const moved = Math.hypot(e.clientX - fifthTouch.startX, e.clientY - fifthTouch.startY);
   if (moved < 7 && performance.now() - fifthTouch.startAt < 350) {
     fifthTouch.pulseAt = performance.now();
-    playPerfectFifth();
+    playJustInterval();
   }
   fifthTouch.pointerId = null; fifthTouch.active = false;
 }
 cymCanvas.addEventListener('pointerup', fifthPointerEnd);
 cymCanvas.addEventListener('pointercancel', fifthPointerEnd);
-function playPerfectFifth() {
+function playJustInterval() {
   initAudio();
   if (ctx.state === 'suspended') ctx.resume();
   const now = ctx.currentTime;
   const rootMidi = activeNotes.size
     ? Math.min(...activeNotes.keys()) : lastFifthRootMidi;
-  const f = getFreq(rootMidi);
-  [[f, 0.28], [f * 1.5, 0.19]].forEach(([freq, peak]) => {
+  const ac = calcularAcusticaVisual(rootMidi, intervaloActivo());
+  [[ac.f1, 0.28], [ac.f2, 0.19]]
+    .filter(([freq]) => freq < ctx.sampleRate * 0.475)
+    .forEach(([freq, peak]) => {
     const o = ctx.createOscillator(), g = ctx.createGain();
     o.type = 'sine'; o.frequency.setValueAtTime(freq, now);
     g.gain.setValueAtTime(0.0001, now);
@@ -2495,14 +2620,18 @@ function renderVisuals() {
   const sources = notes.length ? notes : [{ midi: 48, freq: getFreq(48), idle: true }];
   const hueOf = n => (n.freq * 0.7) % 360;
   const shouldDrawCymatic = cymVisible && Object.values(layers).some(Boolean);
-  // 5ª perfecta justa: razón exacta 3:2 sobre la nota más grave (f × 1.5),
-  // no la quinta temperada 2^(7/12). 1200·log2(3/2) = 701.96 cents.
+  // Intervalo justo activo sobre la nota más grave: razón exacta p:q,
+  // cents justos y modos de Chladni n/m de calcularAcusticaVisual.
   const fifthRoot = sources[0];
+  const claveIntervalo = intervaloActivo();
+  const ivActivo = INTERVALOS[claveIntervalo];
+  const acActivo = calcularAcusticaVisual(fifthRoot.midi, claveIntervalo);
   const fifthText = mode === 'fifth'
-    ? `5ª perfecta 3:2 · ${noteName(fifthRoot.midi)} ${fifthRoot.freq.toFixed(2)} Hz → ` +
-      `${noteName(fifthRoot.midi + 7)} ${(fifthRoot.freq * 1.5).toFixed(2)} Hz · 701.96 cents justa` +
+    ? `${ivActivo.nombre} · ${noteName(fifthRoot.midi)} ${acActivo.f1.toFixed(2)} Hz → ` +
+      `${noteName(fifthRoot.midi + ivActivo.semitonos)} ${acActivo.f2.toFixed(2)} Hz · ` +
+      `${acActivo.cents.toFixed(2)} cents justa · Chladni n=${acActivo.chladni.n} m=${acActivo.chladni.m}` +
       (fifthRoot.idle ? ' · toca una nota y la figura nace de ella' : '') +
-      ' · suena con su 5ª justa · arrastra ↔ fase, ↕ complejidad · toca la placa: suena el intervalo'
+      ' · arrastra ↔ fase, ↕ complejidad · toca la placa: suena el intervalo'
     : '';
   const cymReadout = document.getElementById('cymaticReadout');
   if (cymReadout && cymReadout.textContent !== fifthText) cymReadout.textContent = fifthText;
@@ -2534,11 +2663,10 @@ function renderVisuals() {
   // Patrón cimático base (nodal / ondas / gotas), reutilizable por el caleidoscopio
   function drawCymaticPattern(rotation, mirror, scale, alphaMul) {
     if (mode === 'fifth') {
-      // Cimática de la 5ª perfecta como los ejemplos de Victor: placa de
-      // Chladni negra con líneas nodales blancas. Modos (2k, 3k): la quinta
-      // vibra 3 donde la fundamental vibra 2, y k crece con la frecuencia,
-      // igual que en la tabla de placas por Hz. Detrás, círculo y pentagrama
-      // dorados tenues (geometría del 5). Líneas amplias, sin micro-patrones.
+      // Cimática de intervalos justos como los ejemplos de Victor: placa de
+      // Chladni negra con líneas nodales blancas, modos (n,m) según la razón
+      // p:q y el registro, igual que en la tabla de placas por Hz. Detrás,
+      // círculo y geometría dorados tenues. Líneas amplias, sin micro-patrones.
       const n = sources[0];
       const plate = Math.min(w, h) - 14;
       const px = cx - plate / 2, py = cy - plate / 2;
@@ -2547,17 +2675,24 @@ function renderVisuals() {
       cymCtx.strokeStyle = 'rgba(212,175,55,0.55)';
       cymCtx.lineWidth = 1;
       cymCtx.strokeRect(px + 0.5, py + 0.5, plate - 1, plate - 1);
-      // Círculo + pentagrama dorados
+      // Círculo + geometría dorada del intervalo: pentagrama en la 5ª,
+      // cuadrado en la 4ª, pentágono en la 3ª mayor, hexágono en la menor.
+      const clave = intervaloActivo();
+      const ac = calcularAcusticaVisual(n.midi, clave);
+      const lados = INTERVALOS[clave].lados;
       const R = plate / 2 - 4;
       cymCtx.strokeStyle = 'rgba(212,175,55,0.32)';
       cymCtx.beginPath(); cymCtx.arc(cx, cy, R, 0, Math.PI * 2); cymCtx.stroke();
-      cymCtx.beginPath();
-      for (let i = 0; i <= 5; i++) {
-        const a = -Math.PI / 2 + (i * 4 * Math.PI) / 5;
-        const x = cx + Math.cos(a) * R, y = cy + Math.sin(a) * R;
-        if (i === 0) cymCtx.moveTo(x, y); else cymCtx.lineTo(x, y);
+      if (lados >= 2) {
+        const paso = clave === 'quinta' ? 2 : 1;
+        cymCtx.beginPath();
+        for (let i = 0; i <= lados; i++) {
+          const a = -Math.PI / 2 + (i * paso * 2 * Math.PI) / lados;
+          const x = cx + Math.cos(a) * R, y = cy + Math.sin(a) * R;
+          if (i === 0) cymCtx.moveTo(x, y); else cymCtx.lineTo(x, y);
+        }
+        cymCtx.stroke();
       }
-      cymCtx.stroke();
       const pulseAge = (performance.now() - fifthTouch.pulseAt) / 900;
       if (pulseAge >= 0 && pulseAge < 1) {
         cymCtx.strokeStyle = `rgba(212,175,55,${(1 - pulseAge) * 0.8})`;
@@ -2566,12 +2701,11 @@ function renderVisuals() {
         cymCtx.arc(cx, cy, R * (0.25 + pulseAge * 0.75), 0, Math.PI * 2);
         cymCtx.stroke();
       }
-      // Campo nodal u = A + c·B, con A/B los modos (2k,3k) y (3k,2k);
-      // arrastrar ↔ mueve c (la figura muta), ↕ escala k (complejidad).
-      const kBase = 1 + Math.min(3, Math.max(0, Math.log2(Math.max(20, n.freq) / 130))) * 0.55;
-      const k = kBase * fifthTouch.openness;
-      const m1 = 2 * k, m2 = 3 * k;
-      const cMix = Math.sin(phase * 0.35 + fifthTouch.phaseOffset);
+      // Campo nodal u = A + c·B con los modos (n,m) de calcularAcusticaVisual;
+      // arrastrar ↔ mueve c (la figura muta), ↕ escala n/m (complejidad).
+      const m1 = ac.chladni.n * fifthTouch.openness;
+      const m2 = ac.chladni.m * fifthTouch.openness;
+      const cMix = 0.85 * Math.sin(phase * 0.35 + fifthTouch.phaseOffset);
       const N = 76;
       const cos1 = [], cos2 = [];
       for (let i = 0; i <= N; i++) {
@@ -2701,35 +2835,60 @@ function renderVisuals() {
     scopeCtx.strokeStyle = '#38bdf8';
     scopeCtx.lineWidth = 1.6;
     scopeCtx.beginPath();
-    for (let i = 0; i < dataL.length; i += 2) {
+    const strideL = Math.max(1, Math.floor(dataL.length / 320));
+    for (let i = 0; i < dataL.length; i += strideL) {
       const x = (dataL[i] * 0.8 + 0.5) * sw;
       const y = (dataR[i] * 0.8 + 0.5) * sh;
       if (i === 0) scopeCtx.moveTo(x, y); else scopeCtx.lineTo(x, y);
     }
     scopeCtx.stroke();
   } else if (sMode === 'spectrum') {
-    const freqData = new Uint8Array(analyserL.frequencyBinCount);
-    analyserL.getByteFrequencyData(freqData);
-    let maxVal = 0, maxIdx = 0, sumWeighted = 0, sumMag = 0;
-    const barW = (sw / freqData.length) * 2.5;
-    for (let i = 0; i < freqData.length; i++) {
-      const v = freqData[i];
-      if (v > maxVal) { maxVal = v; maxIdx = i; }
-      const f = i * (ctx.sampleRate / analyserL.fftSize);
-      sumWeighted += f * v; sumMag += v;
-      scopeCtx.fillStyle = `hsl(${200 + v * 0.5}, 85%, 55%)`;
-      scopeCtx.fillRect(i * barW, sh - (v / 255) * sh, barW - 1, (v / 255) * sh);
+    const dbData = new Float32Array(analyserL.frequencyBinCount);
+    analyserL.getFloatFrequencyData(dbData);
+    const binHz = ctx.sampleRate / analyserL.fftSize;
+    const iMin = Math.max(1, Math.floor(20 / binHz));
+    const iMax = Math.min(dbData.length - 2, Math.ceil(20000 / binHz));
+    let maxDb = -Infinity, maxIdx = 0, sumWeighted = 0, sumMag = 0;
+    for (let i = iMin; i <= iMax; i++) {
+      const db = dbData[i];
+      if (db > maxDb) { maxDb = db; maxIdx = i; }
+      const mag = Math.pow(10, db / 20); // magnitud lineal, no bytes dB
+      sumWeighted += i * binHz * mag; sumMag += mag;
     }
-    const peakHz = maxIdx * (ctx.sampleRate / analyserL.fftSize);
+    // Interpolación parabólica del pico (en dB) entre bins vecinos
+    let peakHz = 0;
+    if (maxDb > -90 && maxIdx > 0) {
+      const a = dbData[maxIdx - 1], b = dbData[maxIdx], c = dbData[maxIdx + 1];
+      const denom = a - 2 * b + c;
+      const delta = denom !== 0 ? 0.5 * (a - c) / denom : 0;
+      peakHz = (maxIdx + Math.max(-0.5, Math.min(0.5, delta))) * binHz;
+    }
     const centroid = sumMag > 0 ? sumWeighted / sumMag : 0;
+    // Bandas logarítmicas 20 Hz-20 kHz: todo el rango visible en el canvas
+    const bands = 96, logMin = Math.log(20), logMax = Math.log(20000);
+    const barW = sw / bands;
+    for (let band = 0; band < bands; band++) {
+      const fLo = Math.exp(logMin + (logMax - logMin) * band / bands);
+      const fHi = Math.exp(logMin + (logMax - logMin) * (band + 1) / bands);
+      let bandDb = -Infinity;
+      for (let i = Math.max(iMin, Math.floor(fLo / binHz));
+           i <= Math.min(iMax, Math.ceil(fHi / binHz)); i++) {
+        if (dbData[i] > bandDb) bandDb = dbData[i];
+      }
+      const level = Math.max(0, Math.min(1, (bandDb + 90) / 60));
+      scopeCtx.fillStyle = `hsl(${200 + level * 120}, 85%, 55%)`;
+      scopeCtx.fillRect(band * barW, sh - level * sh, barW - 1, level * sh);
+    }
     // Longitud de onda acústica en aire a 20 °C: λ = 343 / f
     const lambdaM = peakHz > 0 ? 343 / peakHz : 0;
     const onda = lambdaM >= 1 ? lambdaM.toFixed(2) + ' m'
       : lambdaM > 0 ? (lambdaM * 100).toFixed(1) + ' cm' : '—';
-    document.getElementById('telPeak').textContent = `${peakHz.toFixed(1)} Hz`;
-    document.getElementById('telCentroid').textContent = `${centroid.toFixed(1)} Hz`;
+    document.getElementById('telPeak').textContent = peakHz > 0 ? `${peakHz.toFixed(1)} Hz` : '—';
+    document.getElementById('telCentroid').textContent = peakHz > 0 ? `${centroid.toFixed(1)} Hz` : '—';
     document.getElementById('telWave').textContent = onda;
-    if (peakHz > 20) {
+    const nowMs = performance.now();
+    if (peakHz > 20 && nowMs - (renderVisuals._lastTelemetry || 0) > 250) {
+      renderVisuals._lastTelemetry = nowMs;
       telemetryLog.push({ t: new Date().toISOString(), peakHz: peakHz.toFixed(2), centroid: centroid.toFixed(2) });
       if (telemetryLog.length > 5000) telemetryLog.splice(0, telemetryLog.length - 5000);
     }
@@ -2738,11 +2897,13 @@ function renderVisuals() {
     analyserL.getFloatTimeDomainData(waveData);
     scopeCtx.strokeStyle = '#a855f7';
     scopeCtx.beginPath();
-    waveData.forEach((v, i) => {
+    const strideW = Math.max(1, Math.floor(waveData.length / 320));
+    for (let i = 0; i < waveData.length; i += strideW) {
+      const v = waveData[i];
       const x = (i / waveData.length) * sw;
       const y = (0.5 - v * 0.45) * sh;
       if (i === 0) scopeCtx.moveTo(x, y); else scopeCtx.lineTo(x, y);
-    });
+    }
     scopeCtx.stroke();
   }
 }
@@ -2764,20 +2925,23 @@ document.getElementById('recWavBtn').onclick = function() {
     mediaRecorder = new MediaRecorder(destStream.stream);
     mediaRecorder.ondataavailable = e => { if (e.data.size > 0) recordedChunks.push(e.data); };
     mediaRecorder.onstop = () => {
-      const blob = new Blob(recordedChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+      const mime = mediaRecorder.mimeType || 'audio/webm';
+      const blob = new Blob(recordedChunks, { type: mime });
+      const ext = mime.includes('mp4') ? 'm4a' : mime.includes('ogg') ? 'ogg'
+        : mime.includes('wav') ? 'wav' : 'webm';
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'sesion_laboratorio.wav';
+      a.download = 'sesion_laboratorio.' + ext;
       a.click();
     };
     mediaRecorder.start();
     isRecording = true;
-    this.textContent = '■ Detener y Descargar .WAV';
+    this.textContent = '■ Detener y descargar audio';
     this.classList.replace('danger', 'success');
   } else {
     mediaRecorder.stop();
     isRecording = false;
-    this.textContent = '● Grabar .WAV';
+    this.textContent = '● Grabar audio';
     this.classList.replace('success', 'danger');
   }
 };
