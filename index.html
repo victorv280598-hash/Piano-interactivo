@@ -347,8 +347,8 @@
       <span class="label-header"><span>Intensidad acústica</span><span id="cymaticGainVal">50%</span></span>
       <input type="range" id="cymaticGain" min="1" max="10" value="5">
     </label>
-    <!-- Bloque 2: capas con despliegue condicional. En intervalos justos la
-         placa va limpia y este bloque se oculta: nada activo sin efecto. -->
+    <!-- Bloque 2: capas con despliegue condicional, integradas también
+         sobre la placa de intervalos justos (Fase 3). -->
     <div id="layersBlock">
       <p class="layer-heading">Capas físicas · base</p>
       <div class="layers-grid">
@@ -2365,7 +2365,7 @@ function syncVisualControls() {
   const mode = document.getElementById('cymaticMode').value;
   const esIntervalos = mode === 'fifth';
   document.getElementById('group-interval').classList.toggle('hidden', !esIntervalos);
-  document.getElementById('layersBlock').classList.toggle('hidden', esIntervalos);
+  // Fase 3: capas integradas también en la placa de intervalos justos.
   document.getElementById('group-kaleido').classList.toggle(
     'hidden', !document.getElementById('layerKaleido').checked);
   document.getElementById('group-fractal').classList.toggle(
@@ -2768,6 +2768,41 @@ function renderVisuals() {
         }
         cymCtx.stroke();
       }
+      // Fase 3 · Capa agua: anillos amplios que se expanden dentro de la
+      // placa (recortados a ella), suaves para no competir con el nodal.
+      cymCtx.save();
+      cymCtx.beginPath(); cymCtx.rect(px, py, plate, plate); cymCtx.clip();
+      if (layers.water) {
+        const speed = 0.5 + Math.log2(Math.max(20, ac.f1) / 20) * 0.18;
+        for (let ring = 0; ring < 4; ring++) {
+          const t = (phase * speed * 0.35 + ring / 4) % 1;
+          const r = 8 + t * R;
+          cymCtx.strokeStyle = `hsla(195, 90%, 68%, ${(1 - t) * 0.28 * (0.4 + gain / 10)})`;
+          cymCtx.lineWidth = 2.4;
+          cymCtx.beginPath(); cymCtx.arc(cx, cy, r, 0, Math.PI * 2); cymCtx.stroke();
+        }
+      }
+      // Fase 3 · Capa fractal: la geometría del intervalo anidada en escala
+      // áurea decreciente, trazos amplios sin micro-patrones.
+      if (layers.fractal && lados >= 2) {
+        const depth = parseInt(document.getElementById('fractalDepth').value, 10) || 3;
+        const pasoF = clave === 'quinta' ? 2 : 1;
+        for (let level = 1; level <= depth; level++) {
+          const rF = R * Math.pow(0.68, level);
+          const rot = level * 0.32 + phase * 0.03;
+          cymCtx.strokeStyle = `rgba(212,175,55,${0.27 - level * 0.045})`;
+          cymCtx.lineWidth = 1.6;
+          cymCtx.beginPath();
+          for (let i = 0; i <= lados; i++) {
+            const a = -Math.PI / 2 + rot + (i * pasoF * 2 * Math.PI) / lados;
+            const x = cx + Math.cos(a) * rF, y = cy + Math.sin(a) * rF;
+            if (i === 0) cymCtx.moveTo(x, y); else cymCtx.lineTo(x, y);
+          }
+          cymCtx.stroke();
+          cymCtx.beginPath(); cymCtx.arc(cx, cy, rF, 0, Math.PI * 2); cymCtx.stroke();
+        }
+      }
+      cymCtx.restore();
       const pulseAge = (performance.now() - fifthTouch.pulseAt) / 900;
       if (pulseAge >= 0 && pulseAge < 1) {
         cymCtx.strokeStyle = `rgba(212,175,55,${(1 - pulseAge) * 0.8})`;
@@ -2789,12 +2824,11 @@ function renderVisuals() {
       }
       const val = (i, j) => cos1[i] * cos2[j] + cMix * cos2[i] * cos1[j];
       const X = i => px + plate * i / N, Y = j => py + plate * j / N;
-      // Marching squares: contorno u = 0 como líneas suaves continuas
+      // Marching squares: contorno u = 0 como líneas suaves continuas.
+      // Se construye una vez como Path2D y el caleidoscopio lo reutiliza.
       cymCtx.lineJoin = 'round'; cymCtx.lineCap = 'round';
-      [[4.2, 'rgba(245,239,224,0.16)'], [1.9, `hsla(${hueOf(n)}, 25%, 94%, ${n.idle ? 0.75 : 0.97})`]]
-      .forEach(([width, style]) => {
-        cymCtx.strokeStyle = style; cymCtx.lineWidth = width;
-        cymCtx.beginPath();
+      const nodalPath = new Path2D();
+      if (layers.cymatic) {
         for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
           const v = [val(i, j), val(i + 1, j), val(i + 1, j + 1), val(i, j + 1)];
           const pts = [];
@@ -2809,14 +2843,52 @@ function renderVisuals() {
           edge(v[3], v[2], X(i), Y(j + 1), X(i + 1), Y(j + 1));
           edge(v[0], v[3], X(i), Y(j), X(i), Y(j + 1));
           if (pts.length === 2) {
-            cymCtx.moveTo(pts[0][0], pts[0][1]); cymCtx.lineTo(pts[1][0], pts[1][1]);
+            nodalPath.moveTo(pts[0][0], pts[0][1]); nodalPath.lineTo(pts[1][0], pts[1][1]);
           } else if (pts.length === 4) {
-            cymCtx.moveTo(pts[0][0], pts[0][1]); cymCtx.lineTo(pts[1][0], pts[1][1]);
-            cymCtx.moveTo(pts[2][0], pts[2][1]); cymCtx.lineTo(pts[3][0], pts[3][1]);
+            nodalPath.moveTo(pts[0][0], pts[0][1]); nodalPath.lineTo(pts[1][0], pts[1][1]);
+            nodalPath.moveTo(pts[2][0], pts[2][1]); nodalPath.lineTo(pts[3][0], pts[3][1]);
           }
         }
-        cymCtx.stroke();
-      });
+        [[4.2, 'rgba(245,239,224,0.16)'],
+         [1.9, `hsla(${hueOf(n)}, 25%, 94%, ${n.idle ? 0.75 : 0.97})`]]
+        .forEach(([width, style]) => {
+          cymCtx.strokeStyle = style; cymCtx.lineWidth = width;
+          cymCtx.stroke(nodalPath);
+        });
+        // Fase 3 · Caleidoscopio: la cuña nodal se repite con rotación y
+        // espejo alternado dentro del círculo de la placa.
+        if (layers.kaleido) {
+          const segments = parseInt(document.getElementById('kaleidoSegments').value, 10) || 8;
+          const step = Math.PI * 2 / segments;
+          cymCtx.save();
+          cymCtx.beginPath(); cymCtx.arc(cx, cy, R, 0, Math.PI * 2); cymCtx.clip();
+          cymCtx.strokeStyle = `hsla(${hueOf(n)}, 35%, 92%, 0.34)`;
+          cymCtx.lineWidth = 1.3;
+          for (let seg = 1; seg < segments; seg++) {
+            cymCtx.save();
+            cymCtx.beginPath();
+            cymCtx.moveTo(cx, cy);
+            cymCtx.arc(cx, cy, R, seg * step, (seg + 1) * step);
+            cymCtx.closePath(); cymCtx.clip();
+            cymCtx.translate(cx, cy);
+            if (seg % 2 === 1) { cymCtx.rotate((seg + 1) * step); cymCtx.scale(1, -1); }
+            else cymCtx.rotate(seg * step);
+            cymCtx.translate(-cx, -cy);
+            cymCtx.stroke(nodalPath);
+            cymCtx.restore();
+          }
+          // Ejes de simetría tenues
+          cymCtx.strokeStyle = 'rgba(212,175,55,0.22)';
+          cymCtx.lineWidth = 1;
+          cymCtx.beginPath();
+          for (let seg = 0; seg < segments; seg++) {
+            cymCtx.moveTo(cx, cy);
+            cymCtx.lineTo(cx + Math.cos(seg * step) * R, cy + Math.sin(seg * step) * R);
+          }
+          cymCtx.stroke();
+          cymCtx.restore();
+        }
+      }
       cymCtx.fillStyle = 'rgba(212,175,55,0.9)';
       cymCtx.beginPath(); cymCtx.arc(cx, cy, 2.5, 0, Math.PI * 2); cymCtx.fill();
       return;
@@ -2841,7 +2913,7 @@ function renderVisuals() {
       cymCtx.stroke();
     });
   }
-  if (layers.cymatic) drawCymaticPattern(0, false, 1, 1);
+  if (layers.cymatic || mode === 'fifth') drawCymaticPattern(0, false, 1, 1);
 
   // Capa: caleidoscopio (el patrón repetido con simetría y espejo)
   if (layers.kaleido && mode !== 'fifth') {
