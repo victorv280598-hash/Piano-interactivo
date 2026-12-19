@@ -233,6 +233,25 @@
   .nat-controls label{font-size:.75rem;color:var(--muted);display:flex;flex-direction:column;gap:3px}
   .nat-controls label.nat-auto{flex-direction:row;align-items:center;gap:6px;cursor:pointer}
   .nat-pan-labels{display:flex;justify-content:space-between;font-size:.68rem;color:var(--muted)}
+
+  /* Flor de la vida: mapa de módulos, frecuencias y sonidos */
+  .flor-wrap{display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:8px}
+  .flor-svg{width:min(680px,100%);height:auto;display:block}
+  .flor-modulo{fill:rgba(56,189,248,.05);stroke:rgba(232,174,13,.55);stroke-width:2}
+  .flor-modulo.activo{fill:rgba(56,189,248,.16);stroke:#e8ae0d;stroke-width:2.6}
+  .flor-centro{fill:rgba(232,174,13,.10);stroke:rgba(232,174,13,.8);stroke-width:2}
+  .flor-freq{fill:rgba(255,255,255,.03);stroke:rgba(148,163,184,.55);stroke-width:1.6}
+  .flor-freq.sel1{fill:rgba(56,189,248,.22);stroke:#38bdf8}
+  .flor-freq.sel2{fill:rgba(56,189,248,.42);stroke:#38bdf8;stroke-width:2.2}
+  .flor-freq.sel3{fill:rgba(232,174,13,.5);stroke:#e8ae0d;stroke-width:2.6}
+  .flor-freq.sonando{stroke:#fff;stroke-width:3}
+  .flor-nat{fill:rgba(255,255,255,.03);stroke:rgba(148,163,184,.55);stroke-width:1.8}
+  .flor-nat.activo-pajaros{fill:rgba(125,211,252,.30);stroke:#7dd3fc}
+  .flor-nat.activo-agua{fill:rgba(45,212,191,.30);stroke:#2dd4bf}
+  .flor-nat.activo-madera{fill:rgba(251,146,60,.32);stroke:#fb923c}
+  .flor-txt{fill:var(--text);font-size:15px;font-weight:600;text-anchor:middle}
+  .flor-txt-sm{fill:var(--muted);font-size:11px;text-anchor:middle;font-variant-numeric:tabular-nums}
+  .flor-leyenda{font-size:.75rem;color:var(--muted);text-align:center;max-width:620px;line-height:1.45}
 </style>
 </head>
 <body data-mode="create">
@@ -341,6 +360,15 @@
       <input type="range" id="medVolume" min="0" max="100" step="1" value="35" aria-label="Volumen de meditación">
     </label>
     <span class="solfeggio-readout" id="medReadout" aria-live="polite">Secuencia detenida. Elige módulos y frecuencias, luego inicia.</span>
+  </div>
+</details>
+
+
+<details class="solfeggio-panel" id="florVidaPanel" open>
+  <summary>Flor de la vida<small>mapa de la secuencia: módulos, frecuencias y sonidos</small></summary>
+  <div class="flor-wrap">
+    <svg class="flor-svg" id="florVidaSvg" viewBox="0 0 640 400" role="img" aria-label="Flor de la vida: tres círculos que se intersectan para Estar, Sentir-me y Oír-Me, con las nueve frecuencias Solfeggio alrededor y los sonidos de pájaros, agua y madera"></svg>
+    <p class="flor-leyenda">Coherencia de la figura: <strong>Estar</strong>, <strong>Sentir-me</strong> y <strong>Oír-Me</strong> son tres círculos que se intersectan en un mismo centro, la secuencia. Las 9 frecuencias viven en el anillo exterior y se iluminan según en cuántos módulos estén elegidas; la que suena se marca en blanco. Abajo, pájaros, agua y madera completan la flor y se encienden al activarlos. Formas amplias y trazo suave, sin micro-patrones.</p>
   </div>
 </details>
 
@@ -3304,6 +3332,7 @@ function medStatus(mod, msg) {
   if (el) el.textContent = msg;
 }
 function medResumen() {
+  if (typeof florActualizar === 'function') florActualizar();
   const activos = MED_MODULOS.filter(m => medEstado[m.id].encendido && medSeleccion(m).length);
   if (!medSonando) return;
   medReadout(activos.length
@@ -3323,6 +3352,7 @@ function medDetenerModulo(mod) {
   if (est.timer) { clearTimeout(est.timer); est.timer = null; }
   medFundirFuera(est.nodos, 1.2);
   est.nodos = null;
+  est.sonandoHz = null;
   medStatus(mod, est.encendido ? 'Encendido · esperando frecuencias o inicio.' : 'Apagado.');
 }
 function medTocarSiguiente(mod) {
@@ -3344,6 +3374,7 @@ function medTocarSiguiente(mod) {
   osc.start();
   medFundirFuera(est.nodos, fundido);
   est.nodos = { osc, gain };
+  est.sonandoHz = hz;
   medStatus(mod, 'Sonando: ' + hz + ' Hz · ' + SOLFEGGIO_PURO[hz] + ' · ' + est.segundos + ' s por frecuencia.');
   est.timer = setTimeout(() => medTocarSiguiente(mod), est.segundos * 1000);
   medResumen();
@@ -3410,6 +3441,7 @@ function iniciarMeditacion() {
       const est = medEstado[mod.id];
       est.encendido = e.target.checked;
       art.classList.toggle('active', est.encendido);
+      if (typeof florActualizar === 'function') florActualizar();
       if (medSonando) {
         if (est.encendido && medSeleccion(mod).length) { est.indice = 0; medTocarSiguiente(mod); }
         else medDetenerModulo(mod);
@@ -3423,6 +3455,7 @@ function iniciarMeditacion() {
         const est = medEstado[mod.id];
         const hz = Number(chk.dataset.medHz);
         if (chk.checked) est.seleccion.add(hz); else est.seleccion.delete(hz);
+        if (typeof florActualizar === 'function') florActualizar();
         if (medSonando && est.encendido && !medSeleccion(mod).length) medDetenerModulo(mod);
         if (medSonando && est.encendido && medSeleccion(mod).length && !est.nodos) { est.indice = 0; medTocarSiguiente(mod); }
         medResumen();
@@ -3450,6 +3483,7 @@ const NAT_NOMBRES = { pajaros: 'Cantos de pájaros', agua: 'Agua corriendo', mad
 const natEstado = {}; // id -> {gain, panner, nodos:[], timers:[], lfo, lfoGain}
 let natRuidoBuffer = null;
 function natReadout() {
+  if (typeof florActualizar === 'function') florActualizar();
   const activos = Object.keys(natEstado).filter(id => natEstado[id]);
   const el = document.getElementById('natReadout');
   if (el) el.textContent = activos.length
@@ -3629,6 +3663,79 @@ document.getElementById('natStopBtn').addEventListener('click', () => {
     natDetener(id);
   });
 });
+
+// --- FLOR DE LA VIDA: mapa vivo de módulos, frecuencias y sonidos ---
+// Tres círculos que se intersectan (Estar / Sentir-me / Oír-Me) sobre un
+// centro común; 9 frecuencias en el anillo; 3 sonidos completan la flor.
+// La selección real se refleja en la figura, no es adorno.
+const FLOR_MODULOS = [
+  { id: 'estar', nombre: 'Estar', cx: 215, cy: 178 },
+  { id: 'sentir', nombre: 'Sentir-me', cx: 320, cy: 118 },
+  { id: 'oir', nombre: 'Oír-Me', cx: 425, cy: 178 }
+];
+const FLOR_NAT = [
+  { id: 'pajaros', nombre: 'Pájaros', cx: 170, cy: 345 },
+  { id: 'agua', nombre: 'Agua', cx: 320, cy: 358 },
+  { id: 'madera', nombre: 'Madera', cx: 470, cy: 345 }
+];
+function florConstruir() {
+  const svg = document.getElementById('florVidaSvg');
+  if (!svg) return;
+  const NS = 'http://www.w3.org/2000/svg';
+  const mk = (tag, attrs, texto) => {
+    const el = document.createElementNS(NS, tag);
+    Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
+    if (texto) el.textContent = texto;
+    svg.appendChild(el);
+    return el;
+  };
+  FLOR_MODULOS.forEach(m => {
+    mk('circle', { cx: m.cx, cy: m.cy, r: 108, class: 'flor-modulo', 'data-flor-modulo': m.id });
+  });
+  mk('circle', { cx: 320, cy: 168, r: 44, class: 'flor-centro' });
+  mk('text', { x: 320, y: 164, class: 'flor-txt' }, 'Secuencia');
+  mk('text', { x: 320, y: 184, class: 'flor-txt-sm' }, 'centro común');
+  FLOR_MODULOS.forEach(m => {
+    const ly = m.id === 'sentir' ? m.cy - 78 : m.cy + 92;
+    mk('text', { x: m.cx, y: ly, class: 'flor-txt' }, m.nombre);
+  });
+  MED_FRECUENCIAS.forEach((hz, i) => {
+    const ang = (-90 + i * 40) * Math.PI / 180;
+    const x = 320 + Math.cos(ang) * 288;
+    const y = 182 + Math.sin(ang) * 152;
+    mk('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: 21, class: 'flor-freq', 'data-flor-hz': hz });
+    mk('text', { x: x.toFixed(1), y: (y + 4).toFixed(1), class: 'flor-txt-sm' }, String(hz));
+  });
+  FLOR_NAT.forEach(n => {
+    mk('circle', { cx: n.cx, cy: n.cy, r: 30, class: 'flor-nat', 'data-flor-nat': n.id });
+    mk('text', { x: n.cx, y: n.cy + 4, class: 'flor-txt-sm' }, n.nombre);
+  });
+}
+function florActualizar() {
+  const svg = document.getElementById('florVidaSvg');
+  if (!svg || !svg.children.length) return;
+  FLOR_MODULOS.forEach(m => {
+    const el = svg.querySelector('[data-flor-modulo="' + m.id + '"]');
+    if (el) el.classList.toggle('activo', !!(medEstado[m.id] && medEstado[m.id].encendido));
+  });
+  MED_FRECUENCIAS.forEach(hz => {
+    const el = svg.querySelector('[data-flor-hz="' + hz + '"]');
+    if (!el) return;
+    let cuenta = 0, sonando = false;
+    MED_MODULOS.forEach(m => {
+      const est = medEstado[m.id];
+      if (est && est.encendido && est.seleccion.has(hz)) cuenta++;
+      if (est && est.sonandoHz === hz && medSonando) sonando = true;
+    });
+    el.setAttribute('class', 'flor-freq' + (cuenta ? ' sel' + Math.min(cuenta, 3) : '') + (sonando ? ' sonando' : ''));
+  });
+  FLOR_NAT.forEach(n => {
+    const el = svg.querySelector('[data-flor-nat="' + n.id + '"]');
+    if (el) el.setAttribute('class', 'flor-nat' + (natEstado[n.id] ? ' activo-' + n.id : ''));
+  });
+}
+florConstruir();
+florActualizar();
 </script>
 </body>
 </html>
