@@ -252,6 +252,16 @@
   .flor-txt{fill:var(--text);font-size:15px;font-weight:600;text-anchor:middle}
   .flor-txt-sm{fill:var(--muted);font-size:11px;text-anchor:middle;font-variant-numeric:tabular-nums}
   .flor-leyenda{font-size:.75rem;color:var(--muted);text-align:center;max-width:620px;line-height:1.45}
+
+  .flor-etapas{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+  .flor-etapas button.active{background:var(--accent);color:#05080f;border-color:var(--accent)}
+  .flor-semilla{fill:none;stroke:rgba(232,174,13,.35);stroke-width:1.6;transition:opacity .6s}
+  #florVidaPanel[data-etapa="semilla"] .flor-semilla{stroke:rgba(232,174,13,.9);stroke-width:2.2}
+  #florVidaPanel[data-etapa="semilla"] .flor-freq,
+  #florVidaPanel[data-etapa="semilla"] .flor-nat{opacity:.14}
+  #florVidaPanel[data-etapa="flor"] .flor-freq,
+  #florVidaPanel[data-etapa="flor"] .flor-nat{opacity:1}
+  .flor-freq,.flor-nat,.flor-modulo{transition:opacity .6s,fill .4s,stroke .4s}
 </style>
 </head>
 <body data-mode="create">
@@ -364,11 +374,15 @@
 </details>
 
 
-<details class="solfeggio-panel" id="florVidaPanel" open>
-  <summary>Flor de la vida<small>mapa de la secuencia: módulos, frecuencias y sonidos</small></summary>
+<details class="solfeggio-panel" id="florVidaPanel" data-etapa="flor" open>
+  <summary>Semilla → Flor de la vida<small>mapa de la secuencia: módulos, frecuencias y sonidos</small></summary>
   <div class="flor-wrap">
+    <div class="flor-etapas" role="group" aria-label="Etapa de la figura">
+      <button type="button" data-flor-etapa="semilla" aria-pressed="false">1 · Semilla de la vida</button>
+      <button type="button" data-flor-etapa="flor" class="active" aria-pressed="true">2 · Flor de la vida</button>
+    </div>
     <svg class="flor-svg" id="florVidaSvg" viewBox="0 0 640 400" role="img" aria-label="Flor de la vida: tres círculos que se intersectan para Estar, Sentir-me y Oír-Me, con las nueve frecuencias Solfeggio alrededor y los sonidos de pájaros, agua y madera"></svg>
-    <p class="flor-leyenda">Coherencia de la figura: <strong>Estar</strong>, <strong>Sentir-me</strong> y <strong>Oír-Me</strong> son tres círculos que se intersectan en un mismo centro, la secuencia. Las 9 frecuencias viven en el anillo exterior y se iluminan según en cuántos módulos estén elegidas; la que suena se marca en blanco. Abajo, pájaros, agua y madera completan la flor y se encienden al activarlos. Formas amplias y trazo suave, sin micro-patrones.</p>
+    <p class="flor-leyenda">La coherencia inicia en la <strong>semilla de la vida</strong> —el centro y sus seis pétalos, donde nacen Estar, Sentir-me y Oír-Me— y se abre a la <strong>flor de la vida</strong>, donde el anillo de frecuencias y los sonidos completan la figura. El árbol de la vida queda fuera de esta versión por decisión de Victor. Coherencia de la figura: <strong>Estar</strong>, <strong>Sentir-me</strong> y <strong>Oír-Me</strong> son tres círculos que se intersectan en un mismo centro, la secuencia. Las 9 frecuencias viven en el anillo exterior y se iluminan según en cuántos módulos estén elegidas; la que suena se marca en blanco. Abajo, pájaros, agua y madera completan la flor y se encienden al activarlos. Formas amplias y trazo suave, sin micro-patrones.</p>
   </div>
 </details>
 
@@ -3689,6 +3703,10 @@ function florConstruir() {
     svg.appendChild(el);
     return el;
   };
+  for (let i = 0; i < 6; i++) {
+    const ang = i * 60 * Math.PI / 180;
+    mk('circle', { cx: (320 + Math.cos(ang) * 44).toFixed(1), cy: (168 + Math.sin(ang) * 44).toFixed(1), r: 44, class: 'flor-semilla' });
+  }
   FLOR_MODULOS.forEach(m => {
     mk('circle', { cx: m.cx, cy: m.cy, r: 108, class: 'flor-modulo', 'data-flor-modulo': m.id });
   });
@@ -3736,6 +3754,18 @@ function florActualizar() {
 }
 florConstruir();
 florActualizar();
+
+document.querySelectorAll('[data-flor-etapa]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const panel = document.getElementById('florVidaPanel');
+    panel.dataset.etapa = btn.dataset.florEtapa;
+    document.querySelectorAll('[data-flor-etapa]').forEach(b => {
+      const activa = b === btn;
+      b.classList.toggle('active', activa);
+      b.setAttribute('aria-pressed', activa ? 'true' : 'false');
+    });
+  });
+});
 </script>
 </body>
 </html>
