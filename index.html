@@ -206,6 +206,21 @@
   .solfeggio-btn.active{border-color:var(--accent);box-shadow:0 0 0 2px rgba(56,189,248,.35);background:#12324a}
   .solfeggio-readout{margin-top:10px;font-size:.82rem;color:var(--text);font-variant-numeric:tabular-nums}
   .solfeggio-note{margin-top:4px;font-size:.75rem;color:var(--muted)}
+
+  /* Meditación Solfeggio: tres módulos aislados, multiselección */
+  .med-modules{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:10px}
+  .med-module{border:1px solid var(--border);border-radius:10px;padding:10px;background:rgba(255,255,255,.02)}
+  .med-module.active{border-color:var(--accent);box-shadow:0 0 0 1px rgba(56,189,248,.35)}
+  .med-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .med-head strong{color:var(--text)}
+  .med-desc{font-size:.75rem;color:var(--muted);margin:3px 0 8px;line-height:1.35}
+  .med-switch{display:inline-flex;align-items:center;gap:6px;font-size:.8rem;cursor:pointer;white-space:nowrap}
+  .med-chips{display:flex;flex-wrap:wrap;gap:5px}
+  .med-chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--border);border-radius:999px;padding:4px 8px;font-size:.78rem;cursor:pointer;font-variant-numeric:tabular-nums}
+  .med-chip:has(input:checked){border-color:var(--accent);background:#12324a;color:var(--text)}
+  .med-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-top:9px}
+  .med-controls label{font-size:.75rem;color:var(--muted);display:flex;flex-direction:column;gap:3px}
+  .med-status{font-size:.78rem;color:var(--accent);margin-top:8px;min-height:1.2em;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body data-mode="create">
@@ -301,6 +316,20 @@
     <span class="solfeggio-readout" id="solfeggioReadout" aria-live="polite">Sin frecuencia activa. Toca una para escucharla en seno puro exacto.</span>
   </div>
   <p class="solfeggio-note">Etiquetas tradicionales de la escala Solfeggio moderna (las seis centrales, 396–852 Hz, llevan sílaba UT–LA; 174, 285 y 963 Hz se añadieron después). Son nombres tradicionales, no hechos médicos. Volumen bajo, sobre todo en 741, 852 y 963 Hz.</p>
+</details>
+
+<details class="solfeggio-panel" id="meditacionSolfeggioPanel">
+  <summary>Meditación Solfeggio<small>Estar · Sentir-me · Oír-Me — módulos aislados, multiselección</small></summary>
+  <p class="solfeggio-note">Cada módulo es independiente: enciende uno, dos o los tres a la vez y, dentro de cada uno, elige varias frecuencias. La secuencia las recorre en orden con fundidos suaves, en seno puro exacto, sin vibrato ni capas de música encima. Etiquetas tradicionales, no hechos médicos. Volumen bajo por defecto, sobre todo en frecuencias altas.</p>
+  <div class="med-modules" id="medModules"></div>
+  <div class="control-row" style="margin-top:12px;align-items:end">
+    <button type="button" id="medStartBtn" class="primary">Iniciar secuencia</button>
+    <button type="button" id="medStopBtn">Detener</button>
+    <label style="font-size:.78rem;color:var(--muted)">Volumen de meditación
+      <input type="range" id="medVolume" min="0" max="100" step="1" value="35" aria-label="Volumen de meditación">
+    </label>
+    <span class="solfeggio-readout" id="medReadout" aria-live="polite">Secuencia detenida. Elige módulos y frecuencias, luego inicia.</span>
+  </div>
 </details>
 
 <div class="grid">
@@ -3172,6 +3201,7 @@ function tocarSolfeggio(hz) {
   initAudio();
   if (ctx.state === 'suspended') ctx.resume();
   if (typeof binNodes !== 'undefined' && binNodes && typeof stopBinaural === 'function') stopBinaural();
+  if (typeof detenerMeditacion === 'function') detenerMeditacion(true);
   detenerSolfeggio(true);
   const osc = ctx.createOscillator();
   osc.type = 'sine';
@@ -3190,6 +3220,171 @@ document.querySelectorAll('[data-solfeggio-hz]').forEach(btn => {
   btn.addEventListener('click', () => tocarSolfeggio(Number(btn.dataset.solfeggioHz)));
 });
 document.getElementById('solfeggioStopBtn').addEventListener('click', () => detenerSolfeggio());
+
+// --- MEDITACIÓN SOLFEGGIO: Estar / Sentir-me / Oír-Me ---
+// Tres módulos aislados con multiselección: cada módulo enciende/apaga
+// por su cuenta, elige varias de las 9 frecuencias y recorre su propia
+// secuencia con fundidos suaves. Senos puros exactos, sin vibrato, sin
+// filtro y sin capas de música encima; directo al volumen maestro.
+const MED_FRECUENCIAS = [174, 285, 396, 417, 528, 639, 741, 852, 963];
+const MED_MODULOS = [
+  { id: 'estar', nombre: 'Estar', desc: 'Presencia y arraigo: quedarse aquí, en el cuerpo y en el momento.', preseleccion: [174, 396, 528], segundos: 30, encendido: true },
+  { id: 'sentir', nombre: 'Sentir-me', desc: 'Sentir lo que hay sin empujarlo: emoción y conexión.', preseleccion: [417, 639], segundos: 20, encendido: false },
+  { id: 'oir', nombre: 'Oír-Me', desc: 'Escucha interna: claridad para oír la propia voz.', preseleccion: [741, 852, 963], segundos: 15, encendido: false }
+];
+const medEstado = {}; // id -> {encendido, seleccion:Set, segundos, nivel, indice, timer, nodos}
+let medGain = null, medSonando = false;
+
+function medReadout(msg) {
+  const el = document.getElementById('medReadout');
+  if (el) el.textContent = msg;
+}
+function medAtenuacion(hz) { return hz >= 852 ? 0.45 : hz >= 741 ? 0.6 : 1; } // altas, más suaves
+function medSeleccion(mod) {
+  return MED_FRECUENCIAS.filter(hz => medEstado[mod.id].seleccion.has(hz));
+}
+function medStatus(mod, msg) {
+  const el = document.querySelector('[data-med-status="' + mod.id + '"]');
+  if (el) el.textContent = msg;
+}
+function medResumen() {
+  const activos = MED_MODULOS.filter(m => medEstado[m.id].encendido && medSeleccion(m).length);
+  if (!medSonando) return;
+  medReadout(activos.length
+    ? 'Secuencia sonando · módulos activos: ' + activos.map(m => m.nombre).join(' + ') + ' · seno puro exacto, fundidos suaves.'
+    : 'Secuencia en pausa: ningún módulo activo con frecuencias elegidas.');
+}
+function medFundirFuera(nodos, segundos) {
+  if (!nodos || !ctx) return;
+  const now = ctx.currentTime;
+  nodos.gain.gain.cancelScheduledValues(now);
+  nodos.gain.gain.setValueAtTime(Math.max(nodos.gain.gain.value, 0.0001), now);
+  nodos.gain.gain.exponentialRampToValueAtTime(0.0001, now + segundos);
+  nodos.osc.stop(now + segundos + 0.05);
+}
+function medDetenerModulo(mod) {
+  const est = medEstado[mod.id];
+  if (est.timer) { clearTimeout(est.timer); est.timer = null; }
+  medFundirFuera(est.nodos, 1.2);
+  est.nodos = null;
+  medStatus(mod, est.encendido ? 'Encendido · esperando frecuencias o inicio.' : 'Apagado.');
+}
+function medTocarSiguiente(mod) {
+  const est = medEstado[mod.id];
+  if (!medSonando || !est.encendido) return;
+  const lista = medSeleccion(mod);
+  if (!lista.length) { medDetenerModulo(mod); medResumen(); return; }
+  const hz = lista[est.indice % lista.length];
+  est.indice = (est.indice + 1) % lista.length;
+  const fundido = Math.min(3, est.segundos / 3);
+  const osc = ctx.createOscillator();
+  osc.type = 'sine';
+  osc.frequency.value = hz; // exacto: sin cents ni afinación global
+  const gain = ctx.createGain();
+  const destino = 0.09 * est.nivel * medAtenuacion(hz);
+  gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(Math.max(destino, 0.0002), ctx.currentTime + fundido);
+  osc.connect(gain); gain.connect(medGain);
+  osc.start();
+  medFundirFuera(est.nodos, fundido);
+  est.nodos = { osc, gain };
+  medStatus(mod, 'Sonando: ' + hz + ' Hz · ' + SOLFEGGIO_PURO[hz] + ' · ' + est.segundos + ' s por frecuencia.');
+  est.timer = setTimeout(() => medTocarSiguiente(mod), est.segundos * 1000);
+  medResumen();
+}
+function detenerMeditacion(silencioso) {
+  if (!medSonando && !Object.values(medEstado).some(e => e.nodos)) return;
+  medSonando = false;
+  MED_MODULOS.forEach(medDetenerModulo);
+  if (!silencioso) medReadout('Secuencia detenida. Elige módulos y frecuencias, luego inicia.');
+}
+function iniciarMeditacion() {
+  const activos = MED_MODULOS.filter(m => medEstado[m.id].encendido && medSeleccion(m).length);
+  if (!activos.length) {
+    medReadout('Elige al menos un módulo encendido con una frecuencia seleccionada.');
+    return;
+  }
+  initAudio();
+  if (ctx.state === 'suspended') ctx.resume();
+  if (typeof binNodes !== 'undefined' && binNodes && typeof stopBinaural === 'function') stopBinaural();
+  detenerSolfeggio(true);
+  if (!medGain) { medGain = ctx.createGain(); medGain.connect(masterGain); }
+  medGain.gain.value = (Number(document.getElementById('medVolume').value) || 35) / 100;
+  medSonando = true;
+  MED_MODULOS.forEach(mod => {
+    const est = medEstado[mod.id];
+    est.indice = 0;
+    if (est.encendido && medSeleccion(mod).length) medTocarSiguiente(mod);
+    else medDetenerModulo(mod);
+  });
+  medResumen();
+}
+(function construirModulosMeditacion() {
+  const cont = document.getElementById('medModules');
+  if (!cont) return;
+  MED_MODULOS.forEach(mod => {
+    medEstado[mod.id] = {
+      encendido: mod.encendido,
+      seleccion: new Set(mod.preseleccion),
+      segundos: mod.segundos,
+      nivel: 0.8,
+      indice: 0, timer: null, nodos: null
+    };
+    const art = document.createElement('article');
+    art.className = 'med-module' + (mod.encendido ? ' active' : '');
+    art.dataset.medModule = mod.id;
+    const chips = MED_FRECUENCIAS.map(hz =>
+      '<label class="med-chip"><input type="checkbox" data-med-hz="' + hz + '"' +
+      (mod.preseleccion.includes(hz) ? ' checked' : '') + '> ' + hz + ' Hz</label>').join('');
+    art.innerHTML =
+      '<div class="med-head"><strong>' + mod.nombre + '</strong>' +
+      '<label class="med-switch"><input type="checkbox" data-med-toggle' + (mod.encendido ? ' checked' : '') + '> Encendido</label></div>' +
+      '<p class="med-desc">' + mod.desc + '</p>' +
+      '<div class="med-chips" role="group" aria-label="Frecuencias de ' + mod.nombre + '">' + chips + '</div>' +
+      '<div class="med-controls">' +
+      '<label>Segundos por frecuencia<select data-med-segundos>' +
+      [10, 15, 20, 30, 45, 60].map(sg => '<option value="' + sg + '"' + (sg === mod.segundos ? ' selected' : '') + '>' + sg + ' s</option>').join('') +
+      '</select></label>' +
+      '<label>Nivel del módulo<input type="range" data-med-nivel min="0" max="100" step="5" value="80" aria-label="Nivel de ' + mod.nombre + '"></label>' +
+      '</div>' +
+      '<div class="med-status" data-med-status="' + mod.id + '" aria-live="polite">' + (mod.encendido ? 'Encendido · listo para iniciar.' : 'Apagado.') + '</div>';
+    cont.appendChild(art);
+
+    art.querySelector('[data-med-toggle]').addEventListener('change', e => {
+      const est = medEstado[mod.id];
+      est.encendido = e.target.checked;
+      art.classList.toggle('active', est.encendido);
+      if (medSonando) {
+        if (est.encendido && medSeleccion(mod).length) { est.indice = 0; medTocarSiguiente(mod); }
+        else medDetenerModulo(mod);
+        medResumen();
+      } else {
+        medStatus(mod, est.encendido ? 'Encendido · listo para iniciar.' : 'Apagado.');
+      }
+    });
+    art.querySelectorAll('[data-med-hz]').forEach(chk => {
+      chk.addEventListener('change', () => {
+        const est = medEstado[mod.id];
+        const hz = Number(chk.dataset.medHz);
+        if (chk.checked) est.seleccion.add(hz); else est.seleccion.delete(hz);
+        if (medSonando && est.encendido && !medSeleccion(mod).length) medDetenerModulo(mod);
+        if (medSonando && est.encendido && medSeleccion(mod).length && !est.nodos) { est.indice = 0; medTocarSiguiente(mod); }
+        medResumen();
+      });
+    });
+    art.querySelector('[data-med-segundos]').addEventListener('change', e => {
+      medEstado[mod.id].segundos = Number(e.target.value) || mod.segundos;
+    });
+    art.querySelector('[data-med-nivel]').addEventListener('input', e => {
+      medEstado[mod.id].nivel = (Number(e.target.value) || 0) / 100;
+    });
+  });
+  document.getElementById('medStartBtn').addEventListener('click', iniciarMeditacion);
+  document.getElementById('medStopBtn').addEventListener('click', () => detenerMeditacion());
+  document.getElementById('medVolume').addEventListener('input', e => {
+    if (medGain && ctx) medGain.gain.setTargetAtTime((Number(e.target.value) || 0) / 100, ctx.currentTime, 0.05);
+  });
+})();
 </script>
 </body>
 </html>
