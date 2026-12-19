@@ -221,6 +221,18 @@
   .med-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-top:9px}
   .med-controls label{font-size:.75rem;color:var(--muted);display:flex;flex-direction:column;gap:3px}
   .med-status{font-size:.78rem;color:var(--accent);margin-top:8px;min-height:1.2em;font-variant-numeric:tabular-nums}
+
+  /* Sonidos con paneo: pájaros, agua, madera quemándose */
+  .nat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:10px}
+  .nat-item{border:1px solid var(--border);border-radius:10px;padding:10px;background:rgba(255,255,255,.02)}
+  .nat-item.active{border-color:var(--accent);box-shadow:0 0 0 1px rgba(56,189,248,.35)}
+  .nat-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .nat-head label{display:inline-flex;align-items:center;gap:7px;cursor:pointer;color:var(--text);font-weight:600}
+  .nat-desc{font-size:.75rem;color:var(--muted);margin:4px 0 8px;line-height:1.35}
+  .nat-controls{display:flex;flex-direction:column;gap:7px}
+  .nat-controls label{font-size:.75rem;color:var(--muted);display:flex;flex-direction:column;gap:3px}
+  .nat-controls label.nat-auto{flex-direction:row;align-items:center;gap:6px;cursor:pointer}
+  .nat-pan-labels{display:flex;justify-content:space-between;font-size:.68rem;color:var(--muted)}
 </style>
 </head>
 <body data-mode="create">
@@ -329,6 +341,50 @@
       <input type="range" id="medVolume" min="0" max="100" step="1" value="35" aria-label="Volumen de meditación">
     </label>
     <span class="solfeggio-readout" id="medReadout" aria-live="polite">Secuencia detenida. Elige módulos y frecuencias, luego inicia.</span>
+  </div>
+</details>
+
+<details class="solfeggio-panel" id="sonidosPaneoPanel">
+  <summary>Sonidos con paneo<small>pájaros · agua corriendo · madera quemándose</small></summary>
+  <p class="solfeggio-note">Casillas independientes: escúchalos solos o combinados con la secuencia Solfeggio. Cada uno tiene paneo izquierda–derecha ajustable, movimiento suave opcional y volumen propio. Son síntesis en el navegador, sin grabaciones: buscan el comportamiento fiel del sonido —cantos con sílabas, agua continua con burbujeo, crujidos al azar sobre brasa—, pero no son una grabación real al 100%.</p>
+  <div class="nat-grid">
+
+    <article class="nat-item" data-nat-item="pajaros">
+      <div class="nat-head"><label><input type="checkbox" data-nat-toggle="pajaros"> Cantos de pájaros</label></div>
+      <p class="nat-desc">Sílabas cortas con barridos de tono, en frases al azar como un coro lejano.</p>
+      <div class="nat-controls">
+        <label>Paneo estéreo<input type="range" data-nat-pan="pajaros" min="-50" max="50" step="1" value="-20" aria-label="Paneo de Cantos de pájaros"></label>
+        <div class="nat-pan-labels"><span>Izquierda</span><span>Centro</span><span>Derecha</span></div>
+        <label class="nat-auto"><input type="checkbox" data-nat-auto="pajaros"> Movimiento suave de paneo</label>
+        <label>Volumen<input type="range" data-nat-vol="pajaros" min="0" max="100" step="1" value="25" aria-label="Volumen de Cantos de pájaros"></label>
+      </div>
+    </article>
+
+    <article class="nat-item" data-nat-item="agua">
+      <div class="nat-head"><label><input type="checkbox" data-nat-toggle="agua"> Agua corriendo</label></div>
+      <p class="nat-desc">Corriente continua filtrada con oleaje lento y brillo de burbujas.</p>
+      <div class="nat-controls">
+        <label>Paneo estéreo<input type="range" data-nat-pan="agua" min="-50" max="50" step="1" value="15" aria-label="Paneo de Agua corriendo"></label>
+        <div class="nat-pan-labels"><span>Izquierda</span><span>Centro</span><span>Derecha</span></div>
+        <label class="nat-auto"><input type="checkbox" data-nat-auto="agua"> Movimiento suave de paneo</label>
+        <label>Volumen<input type="range" data-nat-vol="agua" min="0" max="100" step="1" value="35" aria-label="Volumen de Agua corriendo"></label>
+      </div>
+    </article>
+
+    <article class="nat-item" data-nat-item="madera">
+      <div class="nat-head"><label><input type="checkbox" data-nat-toggle="madera"> Madera quemándose</label></div>
+      <p class="nat-desc">Brasa grave con crujidos y chasquidos al azar, como leña en fogata.</p>
+      <div class="nat-controls">
+        <label>Paneo estéreo<input type="range" data-nat-pan="madera" min="-50" max="50" step="1" value="0" aria-label="Paneo de Madera quemándose"></label>
+        <div class="nat-pan-labels"><span>Izquierda</span><span>Centro</span><span>Derecha</span></div>
+        <label class="nat-auto"><input type="checkbox" data-nat-auto="madera"> Movimiento suave de paneo</label>
+        <label>Volumen<input type="range" data-nat-vol="madera" min="0" max="100" step="1" value="30" aria-label="Volumen de Madera quemándose"></label>
+      </div>
+    </article>
+  </div>
+  <div class="control-row" style="margin-top:12px">
+    <button type="button" id="natStopBtn">Detener sonidos</button>
+    <span class="solfeggio-readout" id="natReadout" aria-live="polite">Sin sonidos de naturaleza activos.</span>
   </div>
 </details>
 
@@ -3385,6 +3441,194 @@ function iniciarMeditacion() {
     if (medGain && ctx) medGain.gain.setTargetAtTime((Number(e.target.value) || 0) / 100, ctx.currentTime, 0.05);
   });
 })();
+
+// --- SONIDOS CON PANEO: pájaros / agua corriendo / madera quemándose ---
+// Síntesis en el navegador, sin samples externos: evocación fiel del
+// comportamiento (sílabas, corriente, crujidos), no grabación real.
+// Independientes: solos o combinados con la secuencia Solfeggio.
+const NAT_NOMBRES = { pajaros: 'Cantos de pájaros', agua: 'Agua corriendo', madera: 'Madera quemándose' };
+const natEstado = {}; // id -> {gain, panner, nodos:[], timers:[], lfo, lfoGain}
+let natRuidoBuffer = null;
+function natReadout() {
+  const activos = Object.keys(natEstado).filter(id => natEstado[id]);
+  const el = document.getElementById('natReadout');
+  if (el) el.textContent = activos.length
+    ? 'Sonando: ' + activos.map(id => NAT_NOMBRES[id]).join(' + ') + ' · paneo ajustable por sonido.'
+    : 'Sin sonidos de naturaleza activos.';
+}
+function natBufferRuido() {
+  if (natRuidoBuffer) return natRuidoBuffer;
+  const len = ctx.sampleRate * 2;
+  natRuidoBuffer = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = natRuidoBuffer.getChannelData(0);
+  let ultimo = 0;
+  for (let i = 0; i < len; i++) { // ruido algo rosado, menos áspero
+    const blanco = Math.random() * 2 - 1;
+    ultimo = (ultimo + 0.02 * blanco) / 1.02;
+    data[i] = ultimo * 3.2;
+  }
+  return natRuidoBuffer;
+}
+function natFuenteRuido() {
+  const src = ctx.createBufferSource();
+  src.buffer = natBufferRuido();
+  src.loop = true;
+  return src;
+}
+function natLfo(frecuencia, profundidad, destino, base) {
+  const osc = ctx.createOscillator(); osc.type = 'sine'; osc.frequency.value = frecuencia;
+  const g = ctx.createGain(); g.gain.value = profundidad;
+  osc.connect(g); g.connect(destino);
+  if (base !== undefined) destino.value = base;
+  osc.start();
+  return [osc, g];
+}
+function natCrearAgua(salida, guardar) {
+  const src = natFuenteRuido();
+  const pasoBajo = ctx.createBiquadFilter(); pasoBajo.type = 'lowpass'; pasoBajo.frequency.value = 750; pasoBajo.Q.value = 0.4;
+  const cuerpo = ctx.createGain(); cuerpo.gain.value = 0.75;
+  src.connect(pasoBajo); pasoBajo.connect(cuerpo); cuerpo.connect(salida);
+  guardar(src, ...natLfo(0.07, 260, pasoBajo.frequency, 750), ...natLfo(0.11, 0.16, cuerpo.gain, 0.75));
+  const brilloSrc = natFuenteRuido(); brilloSrc.playbackRate.value = 1.7;
+  const banda = ctx.createBiquadFilter(); banda.type = 'bandpass'; banda.frequency.value = 2100; banda.Q.value = 0.8;
+  const brillo = ctx.createGain(); brillo.gain.value = 0.10;
+  brilloSrc.connect(banda); banda.connect(brillo); brillo.connect(salida);
+  guardar(brilloSrc, ...natLfo(0.23, 650, banda.frequency, 2100), ...natLfo(0.31, 0.05, brillo.gain, 0.10));
+  src.start(); brilloSrc.start();
+}
+function natCrujido(salida) {
+  const dur = 0.02 + Math.random() * 0.09;
+  const src = ctx.createBufferSource(); src.buffer = natBufferRuido();
+  src.playbackRate.value = 1.5 + Math.random() * 2;
+  const banda = ctx.createBiquadFilter(); banda.type = 'bandpass';
+  banda.frequency.value = 700 + Math.random() * 2600; banda.Q.value = 1.2;
+  const g = ctx.createGain();
+  const t = ctx.currentTime;
+  const pico = 0.10 + Math.random() * 0.5;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(pico, t + 0.006);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(banda); banda.connect(g); g.connect(salida);
+  src.start(t, Math.random() * 1.5, dur + 0.05);
+}
+function natCrearMadera(salida, guardar, timers) {
+  const src = natFuenteRuido();
+  const pasoBajo = ctx.createBiquadFilter(); pasoBajo.type = 'lowpass'; pasoBajo.frequency.value = 320;
+  const brasa = ctx.createGain(); brasa.gain.value = 0.55;
+  src.connect(pasoBajo); pasoBajo.connect(brasa); brasa.connect(salida);
+  guardar(src, ...natLfo(0.09, 0.18, brasa.gain, 0.55));
+  src.start();
+  const programar = () => {
+    natCrujido(salida);
+    if (Math.random() < 0.35) setTimeout(() => natCrujido(salida), 40 + Math.random() * 120);
+    timers.push(setTimeout(programar, 70 + Math.random() * 650));
+  };
+  programar();
+}
+function natSilbido(salida) {
+  const base = 2400 + Math.random() * 1600;
+  const silabas = 1 + Math.floor(Math.random() * 4);
+  let t = ctx.currentTime + 0.02;
+  for (let i = 0; i < silabas; i++) {
+    const dur = 0.07 + Math.random() * 0.13;
+    const osc = ctx.createOscillator(); osc.type = 'sine';
+    const f0 = base * (0.92 + Math.random() * 0.16);
+    osc.frequency.setValueAtTime(f0, t);
+    osc.frequency.exponentialRampToValueAtTime(f0 * (1.12 + Math.random() * 0.25), t + dur * 0.45);
+    osc.frequency.exponentialRampToValueAtTime(f0 * (0.88 + Math.random() * 0.14), t + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.16 + Math.random() * 0.12, t + dur * 0.3);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    // cada canto nace un poco corrido en el estéreo, como otro pájaro
+    let destino = salida;
+    if (ctx.createStereoPanner) {
+      const p = ctx.createStereoPanner();
+      p.pan.value = Math.max(-1, Math.min(1, (Math.random() * 2 - 1) * 0.55));
+      p.connect(salida); destino = p;
+    }
+    osc.connect(g); g.connect(destino);
+    osc.start(t); osc.stop(t + dur + 0.03);
+    t += dur + 0.04 + Math.random() * 0.09;
+  }
+}
+function natCrearPajaros(salida, guardar, timers) {
+  const programar = () => {
+    natSilbido(salida);
+    timers.push(setTimeout(programar, 700 + Math.random() * 3200));
+  };
+  programar();
+}
+function natAplicarPaneo(id) {
+  const est = natEstado[id];
+  if (!est) return;
+  const slider = document.querySelector('[data-nat-pan="' + id + '"]');
+  const auto = document.querySelector('[data-nat-auto="' + id + '"]');
+  const base = (Number(slider.value) || 0) / 50;
+  if (est.lfo) { try { est.lfo.stop(); } catch (e) {} est.lfo.disconnect(); est.lfoGain.disconnect(); est.lfo = null; }
+  est.panner.pan.cancelScheduledValues(ctx.currentTime);
+  est.panner.pan.setTargetAtTime(base, ctx.currentTime, 0.08);
+  if (auto.checked) {
+    const [osc, g] = natLfo(0.045 + Math.random() * 0.04, 0.55, est.panner.pan, base);
+    est.lfo = osc; est.lfoGain = g;
+  }
+}
+function natDetener(id) {
+  const est = natEstado[id];
+  if (!est) return;
+  natEstado[id] = null;
+  est.timers.forEach(clearTimeout);
+  const t = ctx ? ctx.currentTime : 0;
+  if (ctx) {
+    est.gain.gain.cancelScheduledValues(t);
+    est.gain.gain.setTargetAtTime(0.0001, t, 0.25);
+  }
+  setTimeout(() => {
+    est.nodos.forEach(n => { try { n.stop && n.stop(); } catch (e) {} try { n.disconnect(); } catch (e) {} });
+    if (est.lfo) { try { est.lfo.stop(); } catch (e) {} }
+    try { est.gain.disconnect(); est.panner.disconnect(); } catch (e) {}
+  }, 900);
+  document.querySelector('[data-nat-item="' + id + '"]').classList.remove('active');
+  natReadout();
+}
+function natIniciar(id) {
+  if (natEstado[id]) return;
+  initAudio();
+  if (ctx.state === 'suspended') ctx.resume();
+  const gain = ctx.createGain();
+  const vol = Number(document.querySelector('[data-nat-vol="' + id + '"]').value) || 0;
+  gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(Math.max(0.14 * vol / 100, 0.0002), ctx.currentTime + 1.2);
+  const panner = ctx.createStereoPanner ? ctx.createStereoPanner() : ctx.createGain();
+  gain.connect(panner); panner.connect(masterGain);
+  const est = { gain, panner, nodos: [], timers: [], lfo: null, lfoGain: null };
+  natEstado[id] = est;
+  const guardar = (...nodos) => est.nodos.push(...nodos);
+  if (id === 'agua') natCrearAgua(gain, guardar);
+  else if (id === 'madera') natCrearMadera(gain, guardar, est.timers);
+  else natCrearPajaros(gain, guardar, est.timers);
+  if (panner.pan) natAplicarPaneo(id);
+  document.querySelector('[data-nat-item="' + id + '"]').classList.add('active');
+  natReadout();
+}
+Object.keys(NAT_NOMBRES).forEach(id => {
+  natEstado[id] = null;
+  document.querySelector('[data-nat-toggle="' + id + '"]').addEventListener('change', e => {
+    if (e.target.checked) natIniciar(id); else natDetener(id);
+  });
+  document.querySelector('[data-nat-pan="' + id + '"]').addEventListener('input', () => natAplicarPaneo(id));
+  document.querySelector('[data-nat-auto="' + id + '"]').addEventListener('change', () => natAplicarPaneo(id));
+  document.querySelector('[data-nat-vol="' + id + '"]').addEventListener('input', e => {
+    const est = natEstado[id];
+    if (est && ctx) est.gain.gain.setTargetAtTime(Math.max(0.14 * (Number(e.target.value) || 0) / 100, 0.0001), ctx.currentTime, 0.08);
+  });
+});
+document.getElementById('natStopBtn').addEventListener('click', () => {
+  Object.keys(NAT_NOMBRES).forEach(id => {
+    document.querySelector('[data-nat-toggle="' + id + '"]').checked = false;
+    natDetener(id);
+  });
+});
 </script>
 </body>
 </html>
