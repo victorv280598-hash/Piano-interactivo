@@ -388,25 +388,62 @@
 </details>
 
 <details class="solfeggio-panel" id="sonidosPaneoPanel">
-  <summary>Sonidos con paneo<small>pájaros · agua corriendo · madera quemándose</small></summary>
-  <p class="solfeggio-note">Casillas independientes, en bucle continuo mientras estén activos: escúchalos solos o combinados con la secuencia Solfeggio. Cada uno tiene paneo izquierda–derecha ajustable, movimiento suave opcional y volumen propio. Son síntesis en el navegador, sin grabaciones: buscan el comportamiento fiel del sonido —cantos con sílabas, agua continua con burbujeo, crujidos al azar sobre brasa—, pero no son una grabación real al 100%.</p>
+  <summary>Sonidos con paneo<small>cada pájaro en su módulo · agua corriendo · madera quemándose</small></summary>
+  <p class="solfeggio-note">Cada sonido vive en su propio módulo aislado, en bucle continuo mientras esté encendido: enciende los que quieras y combínalos entre sí o con la secuencia Solfeggio. Cada módulo tiene su encendido, paneo izquierda–derecha ajustable, movimiento suave opcional y volumen propio. Son síntesis en el navegador, sin grabaciones: buscan el comportamiento fiel del sonido —cantos con sílabas, agua continua con burbujeo, crujidos al azar sobre brasa—, pero no son una grabación real al 100%.</p>
   <div class="nat-grid">
 
-    <article class="nat-item" data-nat-item="pajaros">
-      <div class="nat-head"><label><input type="checkbox" data-nat-toggle="pajaros"> Cantos de pájaros</label></div>
-      <p class="nat-desc">Varias voces sintetizadas que se mezclan solas: elige cuáles quieres oír. Cada especie tiene su fraseo, tono y lugar en el estéreo. Síntesis evocativa, no grabación real.</p>
-      <div class="nat-controls" role="group" aria-label="Especies de pájaros">
-        <label class="nat-auto"><input type="checkbox" data-pajaro-especie="gorrion" checked> Gorrión</label>
-        <label class="nat-auto"><input type="checkbox" data-pajaro-especie="mirlo" checked> Mirlo</label>
-        <label class="nat-auto"><input type="checkbox" data-pajaro-especie="paloma" checked> Paloma</label>
-        <label class="nat-auto"><input type="checkbox" data-pajaro-especie="canario" checked> Canario</label>
-        <label class="nat-auto"><input type="checkbox" data-pajaro-especie="buho" checked> Búho suave</label>
-      </div>
+    <article class="nat-item" data-nat-item="gorrion">
+      <div class="nat-head"><label><input type="checkbox" data-nat-toggle="gorrion"> Gorrión</label></div>
+      <p class="nat-desc">Chirridos cortos y rápidos, agudos, como en un arbusto cercano. Módulo aislado: su encendido, volumen y paneo son solo suyos.</p>
       <div class="nat-controls">
-        <label>Paneo estéreo<input type="range" data-nat-pan="pajaros" min="-50" max="50" step="1" value="-20" aria-label="Paneo de Cantos de pájaros"></label>
+        <label>Paneo estéreo<input type="range" data-nat-pan="gorrion" min="-50" max="50" step="1" value="-15" aria-label="Paneo de Gorrión"></label>
         <div class="nat-pan-labels"><span>Izquierda</span><span>Centro</span><span>Derecha</span></div>
-        <label class="nat-auto"><input type="checkbox" data-nat-auto="pajaros"> Movimiento suave de paneo</label>
-        <label>Volumen<input type="range" data-nat-vol="pajaros" min="0" max="100" step="1" value="25" aria-label="Volumen de Cantos de pájaros"></label>
+        <label class="nat-auto"><input type="checkbox" data-nat-auto="gorrion"> Movimiento suave de paneo</label>
+        <label>Volumen<input type="range" data-nat-vol="gorrion" min="0" max="100" step="1" value="25" aria-label="Volumen de Gorrión"></label>
+      </div>
+    </article>
+
+    <article class="nat-item" data-nat-item="mirlo">
+      <div class="nat-head"><label><input type="checkbox" data-nat-toggle="mirlo"> Mirlo</label></div>
+      <p class="nat-desc">Frases melódicas con barridos suaves, canto de amanecer. Módulo aislado: su encendido, volumen y paneo son solo suyos.</p>
+      <div class="nat-controls">
+        <label>Paneo estéreo<input type="range" data-nat-pan="mirlo" min="-50" max="50" step="1" value="20" aria-label="Paneo de Mirlo"></label>
+        <div class="nat-pan-labels"><span>Izquierda</span><span>Centro</span><span>Derecha</span></div>
+        <label class="nat-auto"><input type="checkbox" data-nat-auto="mirlo"> Movimiento suave de paneo</label>
+        <label>Volumen<input type="range" data-nat-vol="mirlo" min="0" max="100" step="1" value="25" aria-label="Volumen de Mirlo"></label>
+      </div>
+    </article>
+
+    <article class="nat-item" data-nat-item="paloma">
+      <div class="nat-head"><label><input type="checkbox" data-nat-toggle="paloma"> Paloma</label></div>
+      <p class="nat-desc">Arrullos graves y pausados, dos o tres pulsos por frase. Módulo aislado: su encendido, volumen y paneo son solo suyos.</p>
+      <div class="nat-controls">
+        <label>Paneo estéreo<input type="range" data-nat-pan="paloma" min="-50" max="50" step="1" value="0" aria-label="Paneo de Paloma"></label>
+        <div class="nat-pan-labels"><span>Izquierda</span><span>Centro</span><span>Derecha</span></div>
+        <label class="nat-auto"><input type="checkbox" data-nat-auto="paloma"> Movimiento suave de paneo</label>
+        <label>Volumen<input type="range" data-nat-vol="paloma" min="0" max="100" step="1" value="30" aria-label="Volumen de Paloma"></label>
+      </div>
+    </article>
+
+    <article class="nat-item" data-nat-item="canario">
+      <div class="nat-head"><label><input type="checkbox" data-nat-toggle="canario"> Canario</label></div>
+      <p class="nat-desc">Trinos rápidos y brillantes, muchas notitas seguidas. Módulo aislado: su encendido, volumen y paneo son solo suyos.</p>
+      <div class="nat-controls">
+        <label>Paneo estéreo<input type="range" data-nat-pan="canario" min="-50" max="50" step="1" value="-30" aria-label="Paneo de Canario"></label>
+        <div class="nat-pan-labels"><span>Izquierda</span><span>Centro</span><span>Derecha</span></div>
+        <label class="nat-auto"><input type="checkbox" data-nat-auto="canario"> Movimiento suave de paneo</label>
+        <label>Volumen<input type="range" data-nat-vol="canario" min="0" max="100" step="1" value="20" aria-label="Volumen de Canario"></label>
+      </div>
+    </article>
+
+    <article class="nat-item" data-nat-item="buho">
+      <div class="nat-head"><label><input type="checkbox" data-nat-toggle="buho"> Búho suave</label></div>
+      <p class="nat-desc">Ululatos graves, largos y espaciados, de noche tranquila. Módulo aislado: su encendido, volumen y paneo son solo suyos.</p>
+      <div class="nat-controls">
+        <label>Paneo estéreo<input type="range" data-nat-pan="buho" min="-50" max="50" step="1" value="35" aria-label="Paneo de Búho suave"></label>
+        <div class="nat-pan-labels"><span>Izquierda</span><span>Centro</span><span>Derecha</span></div>
+        <label class="nat-auto"><input type="checkbox" data-nat-auto="buho"> Movimiento suave de paneo</label>
+        <label>Volumen<input type="range" data-nat-vol="buho" min="0" max="100" step="1" value="30" aria-label="Volumen de Búho suave"></label>
       </div>
     </article>
 
@@ -3547,7 +3584,7 @@ function iniciarMeditacion() {
 // Síntesis en el navegador, sin samples externos: evocación fiel del
 // comportamiento (sílabas, corriente, crujidos), no grabación real.
 // Independientes: solos o combinados con la secuencia Solfeggio.
-const NAT_NOMBRES = { pajaros: 'Cantos de pájaros', agua: 'Agua corriendo', madera: 'Madera quemándose' };
+const NAT_NOMBRES = { gorrion: 'Gorrión', mirlo: 'Mirlo', paloma: 'Paloma', canario: 'Canario', buho: 'Búho suave', agua: 'Agua corriendo', madera: 'Madera quemándose' };
 const natEstado = {}; // id -> {gain, panner, nodos:[], timers:[], lfo, lfoGain}
 let natRuidoBuffer = null;
 function natReadout() {
@@ -3672,18 +3709,14 @@ function natVozPajaro(salida, esp) {
     t += dur + natEntre(cfg.pausa);
   }
 }
-function natCrearPajaros(salida, guardar, timers) {
-  // Cada especie programa sus frases por su cuenta: mezcla automática
-  // con variedad. La casilla de cada especie manda en vivo; si ninguna
-  // está elegida, el módulo queda en silencio hasta elegir una.
-  Object.keys(NAT_PAJAROS).forEach(esp => {
-    const programar = () => {
-      const chk = document.querySelector('[data-pajaro-especie="' + esp + '"]');
-      if (!chk || chk.checked) natVozPajaro(salida, esp);
-      timers.push(setTimeout(programar, natEntre(NAT_PAJAROS[esp].espera)));
-    };
-    timers.push(setTimeout(programar, 200 + Math.random() * 1800));
-  });
+function natCrearPajaros(salida, guardar, timers, esp) {
+  // Un módulo aislado por especie: solo programa sus propias frases,
+  // en bucle continuo mientras su módulo esté encendido.
+  const programar = () => {
+    natVozPajaro(salida, esp);
+    timers.push(setTimeout(programar, natEntre(NAT_PAJAROS[esp].espera)));
+  };
+  timers.push(setTimeout(programar, 200 + Math.random() * 1200));
 }
 function natAplicarPaneo(id) {
   const est = natEstado[id];
@@ -3732,7 +3765,7 @@ function natIniciar(id) {
   const guardar = (...nodos) => est.nodos.push(...nodos);
   if (id === 'agua') natCrearAgua(gain, guardar);
   else if (id === 'madera') natCrearMadera(gain, guardar, est.timers);
-  else natCrearPajaros(gain, guardar, est.timers);
+  else natCrearPajaros(gain, guardar, est.timers, id);
   if (panner.pan) natAplicarPaneo(id);
   document.querySelector('[data-nat-item="' + id + '"]').classList.add('active');
   natReadout();
@@ -3827,7 +3860,10 @@ function florActualizar() {
   });
   FLOR_NAT.forEach(n => {
     const el = svg.querySelector('[data-flor-nat="' + n.id + '"]');
-    if (el) el.setAttribute('class', 'flor-nat' + (natEstado[n.id] ? ' activo-' + n.id : ''));
+    const activo = n.id === 'pajaros'
+      ? Object.keys(NAT_PAJAROS).some(esp => natEstado[esp])
+      : !!natEstado[n.id];
+    if (el) el.setAttribute('class', 'flor-nat' + (activo ? ' activo-' + n.id : ''));
   });
 }
 florConstruir();
