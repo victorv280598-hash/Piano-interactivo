@@ -361,11 +361,12 @@
 
 <details class="solfeggio-panel" id="meditacionSolfeggioPanel">
   <summary>Meditación Solfeggio<small>Estar · Sentir-me · Oír-Me — módulos aislados, multiselección</small></summary>
-  <p class="solfeggio-note">Cada módulo es independiente: enciende uno, dos o los tres a la vez y, dentro de cada uno, elige varias frecuencias. La secuencia las recorre en orden con fundidos suaves, en seno puro exacto, sin vibrato ni capas de música encima. Etiquetas tradicionales, no hechos médicos. Volumen bajo por defecto, sobre todo en frecuencias altas.</p>
+  <p class="solfeggio-note">Cada módulo es independiente: enciende uno, dos o los tres a la vez y, dentro de cada uno, elige varias frecuencias. La secuencia las recorre en orden con fundidos suaves, en seno puro exacto, sin vibrato ni capas de música encima. Con <strong>Bucle</strong> activado, cada módulo vuelve a empezar al terminar su lista, sin corte brusco; desactivado, cada módulo se detiene al completar su lista una vez. Etiquetas tradicionales, no hechos médicos. Volumen bajo por defecto, sobre todo en frecuencias altas.</p>
   <div class="med-modules" id="medModules"></div>
   <div class="control-row" style="margin-top:12px;align-items:end">
     <button type="button" id="medStartBtn" class="primary">Iniciar secuencia</button>
     <button type="button" id="medStopBtn">Detener</button>
+    <label style="font-size:.85rem;color:var(--text)"><input type="checkbox" id="medBucle" checked> Bucle</label>
     <label style="font-size:.78rem;color:var(--muted)">Volumen de meditación
       <input type="range" id="medVolume" min="0" max="100" step="1" value="35" aria-label="Volumen de meditación">
     </label>
@@ -388,12 +389,19 @@
 
 <details class="solfeggio-panel" id="sonidosPaneoPanel">
   <summary>Sonidos con paneo<small>pájaros · agua corriendo · madera quemándose</small></summary>
-  <p class="solfeggio-note">Casillas independientes: escúchalos solos o combinados con la secuencia Solfeggio. Cada uno tiene paneo izquierda–derecha ajustable, movimiento suave opcional y volumen propio. Son síntesis en el navegador, sin grabaciones: buscan el comportamiento fiel del sonido —cantos con sílabas, agua continua con burbujeo, crujidos al azar sobre brasa—, pero no son una grabación real al 100%.</p>
+  <p class="solfeggio-note">Casillas independientes, en bucle continuo mientras estén activos: escúchalos solos o combinados con la secuencia Solfeggio. Cada uno tiene paneo izquierda–derecha ajustable, movimiento suave opcional y volumen propio. Son síntesis en el navegador, sin grabaciones: buscan el comportamiento fiel del sonido —cantos con sílabas, agua continua con burbujeo, crujidos al azar sobre brasa—, pero no son una grabación real al 100%.</p>
   <div class="nat-grid">
 
     <article class="nat-item" data-nat-item="pajaros">
       <div class="nat-head"><label><input type="checkbox" data-nat-toggle="pajaros"> Cantos de pájaros</label></div>
-      <p class="nat-desc">Sílabas cortas con barridos de tono, en frases al azar como un coro lejano.</p>
+      <p class="nat-desc">Varias voces sintetizadas que se mezclan solas: elige cuáles quieres oír. Cada especie tiene su fraseo, tono y lugar en el estéreo. Síntesis evocativa, no grabación real.</p>
+      <div class="nat-controls" role="group" aria-label="Especies de pájaros">
+        <label class="nat-auto"><input type="checkbox" data-pajaro-especie="gorrion" checked> Gorrión</label>
+        <label class="nat-auto"><input type="checkbox" data-pajaro-especie="mirlo" checked> Mirlo</label>
+        <label class="nat-auto"><input type="checkbox" data-pajaro-especie="paloma" checked> Paloma</label>
+        <label class="nat-auto"><input type="checkbox" data-pajaro-especie="canario" checked> Canario</label>
+        <label class="nat-auto"><input type="checkbox" data-pajaro-especie="buho" checked> Búho suave</label>
+      </div>
       <div class="nat-controls">
         <label>Paneo estéreo<input type="range" data-nat-pan="pajaros" min="-50" max="50" step="1" value="-20" aria-label="Paneo de Cantos de pájaros"></label>
         <div class="nat-pan-labels"><span>Izquierda</span><span>Centro</span><span>Derecha</span></div>
@@ -3331,7 +3339,7 @@ const MED_MODULOS = [
   { id: 'oir', nombre: 'Oír-Me', desc: 'Escucha interna: claridad para oír la propia voz.', preseleccion: [741, 852, 963], segundos: 15, encendido: false }
 ];
 const medEstado = {}; // id -> {encendido, seleccion:Set, segundos, nivel, indice, timer, nodos}
-let medGain = null, medSonando = false;
+let medGain = null, medSonando = false, medBucle = true;
 
 function medReadout(msg) {
   const el = document.getElementById('medReadout');
@@ -3350,7 +3358,7 @@ function medResumen() {
   const activos = MED_MODULOS.filter(m => medEstado[m.id].encendido && medSeleccion(m).length);
   if (!medSonando) return;
   medReadout(activos.length
-    ? 'Secuencia sonando · módulos activos: ' + activos.map(m => m.nombre).join(' + ') + ' · seno puro exacto, fundidos suaves.'
+    ? 'Secuencia sonando · módulos activos: ' + activos.map(m => m.nombre).join(' + ') + ' · seno puro exacto, fundidos suaves · bucle ' + (medBucle ? 'activado: al terminar, cada módulo vuelve a empezar.' : 'desactivado: cada módulo se detiene al completar su lista.')
     : 'Secuencia en pausa: ningún módulo activo con frecuencias elegidas.');
 }
 function medFundirFuera(nodos, segundos) {
@@ -3369,13 +3377,37 @@ function medDetenerModulo(mod) {
   est.sonandoHz = null;
   medStatus(mod, est.encendido ? 'Encendido · esperando frecuencias o inicio.' : 'Apagado.');
 }
+function medTerminarModulo(mod) {
+  const est = medEstado[mod.id];
+  if (est.timer) { clearTimeout(est.timer); est.timer = null; }
+  medFundirFuera(est.nodos, Math.min(3, est.segundos / 3)); // fundido suave de cierre
+  est.nodos = null;
+  est.sonandoHz = null;
+  est.terminado = true;
+  medStatus(mod, 'Secuencia completada · bucle desactivado.');
+  const pendientes = MED_MODULOS.some(m => {
+    const e = medEstado[m.id];
+    return e.encendido && medSeleccion(m).length && !e.terminado;
+  });
+  if (medSonando && !pendientes) {
+    medSonando = false;
+    medReadout('Secuencia completada. Activa Bucle para que vuelva a empezar sola, o pulsa Iniciar secuencia.');
+    if (typeof florActualizar === 'function') florActualizar();
+  } else {
+    medResumen();
+  }
+}
 function medTocarSiguiente(mod) {
   const est = medEstado[mod.id];
   if (!medSonando || !est.encendido) return;
   const lista = medSeleccion(mod);
   if (!lista.length) { medDetenerModulo(mod); medResumen(); return; }
-  const hz = lista[est.indice % lista.length];
-  est.indice = (est.indice + 1) % lista.length;
+  if (est.indice >= lista.length) {
+    if (!medBucle) { medTerminarModulo(mod); return; }
+    est.indice = 0; // bucle: vuelve a empezar; el fundido de abajo evita el corte
+  }
+  const hz = lista[est.indice];
+  est.indice = est.indice + 1;
   const fundido = Math.min(3, est.segundos / 3);
   const osc = ctx.createOscillator();
   osc.type = 'sine';
@@ -3415,6 +3447,7 @@ function iniciarMeditacion() {
   MED_MODULOS.forEach(mod => {
     const est = medEstado[mod.id];
     est.indice = 0;
+    est.terminado = false;
     if (est.encendido && medSeleccion(mod).length) medTocarSiguiente(mod);
     else medDetenerModulo(mod);
   });
@@ -3429,7 +3462,7 @@ function iniciarMeditacion() {
       seleccion: new Set(mod.preseleccion),
       segundos: mod.segundos,
       nivel: 0.8,
-      indice: 0, timer: null, nodos: null
+      indice: 0, timer: null, nodos: null, terminado: false
     };
     const art = document.createElement('article');
     art.className = 'med-module' + (mod.encendido ? ' active' : '');
@@ -3457,7 +3490,7 @@ function iniciarMeditacion() {
       art.classList.toggle('active', est.encendido);
       if (typeof florActualizar === 'function') florActualizar();
       if (medSonando) {
-        if (est.encendido && medSeleccion(mod).length) { est.indice = 0; medTocarSiguiente(mod); }
+        if (est.encendido && medSeleccion(mod).length) { est.indice = 0; est.terminado = false; medTocarSiguiente(mod); }
         else medDetenerModulo(mod);
         medResumen();
       } else {
@@ -3471,7 +3504,7 @@ function iniciarMeditacion() {
         if (chk.checked) est.seleccion.add(hz); else est.seleccion.delete(hz);
         if (typeof florActualizar === 'function') florActualizar();
         if (medSonando && est.encendido && !medSeleccion(mod).length) medDetenerModulo(mod);
-        if (medSonando && est.encendido && medSeleccion(mod).length && !est.nodos) { est.indice = 0; medTocarSiguiente(mod); }
+        if (medSonando && est.encendido && medSeleccion(mod).length && !est.nodos && !est.terminado) { est.indice = 0; medTocarSiguiente(mod); }
         medResumen();
       });
     });
@@ -3482,6 +3515,27 @@ function iniciarMeditacion() {
       medEstado[mod.id].nivel = (Number(e.target.value) || 0) / 100;
     });
   });
+  const bucleChk = document.getElementById('medBucle');
+  if (bucleChk) {
+    medBucle = bucleChk.checked;
+    bucleChk.addEventListener('change', () => {
+      medBucle = bucleChk.checked;
+      if (!medSonando && medBucle && MED_MODULOS.some(m => medEstado[m.id].terminado)) {
+        iniciarMeditacion(); // secuencia ya completada: el bucle la vuelve a arrancar
+        return;
+      }
+      if (medSonando && medBucle) {
+        // Reactivar bucle reanuda los módulos que ya habían completado su lista.
+        MED_MODULOS.forEach(mod => {
+          const est = medEstado[mod.id];
+          if (est.encendido && est.terminado && medSeleccion(mod).length) {
+            est.indice = 0; est.terminado = false; medTocarSiguiente(mod);
+          }
+        });
+      }
+      medResumen();
+    });
+  }
   document.getElementById('medStartBtn').addEventListener('click', iniciarMeditacion);
   document.getElementById('medStopBtn').addEventListener('click', () => detenerMeditacion());
   document.getElementById('medVolume').addEventListener('input', e => {
@@ -3573,39 +3627,63 @@ function natCrearMadera(salida, guardar, timers) {
   };
   programar();
 }
-function natSilbido(salida) {
-  const base = 2400 + Math.random() * 1600;
-  const silabas = 1 + Math.floor(Math.random() * 4);
+// Voces por especie: fraseo, tono y paneo propios. Síntesis evocativa
+// del comportamiento de cada canto, no grabación real.
+const NAT_PAJAROS = {
+  gorrion: { base:[3200,4600], silabas:[2,5], dur:[0.05,0.11], pausa:[0.03,0.08], espera:[900,3400], pan:[-0.55,0.1],  ganancia:0.15, tipo:'sine' },
+  mirlo:   { base:[1800,2800], silabas:[3,6], dur:[0.14,0.30], pausa:[0.06,0.16], espera:[1600,5200], pan:[0.0,0.6],    ganancia:0.17, tipo:'sine' },
+  paloma:  { base:[460,620],   silabas:[2,3], dur:[0.28,0.45], pausa:[0.12,0.25], espera:[2600,7000], pan:[-0.3,0.3],   ganancia:0.22, tipo:'triangle' },
+  canario: { base:[3800,5400], silabas:[6,14],dur:[0.035,0.07],pausa:[0.015,0.04],espera:[1800,5600], pan:[-0.7,-0.15], ganancia:0.11, tipo:'sine' },
+  buho:    { base:[320,420],   silabas:[2,2], dur:[0.35,0.55], pausa:[0.25,0.45], espera:[6000,14000],pan:[0.3,0.8],    ganancia:0.20, tipo:'sine' }
+};
+function natEntre(rango) { return rango[0] + Math.random() * (rango[1] - rango[0]); }
+function natVozPajaro(salida, esp) {
+  const cfg = NAT_PAJAROS[esp];
+  if (!cfg) return;
+  const base = natEntre(cfg.base);
+  const silabas = Math.round(natEntre(cfg.silabas));
+  let destino = salida;
+  if (ctx.createStereoPanner) {
+    const pan = ctx.createStereoPanner();
+    pan.pan.value = Math.max(-1, Math.min(1, natEntre(cfg.pan) + (Math.random() * 0.16 - 0.08)));
+    pan.connect(salida); destino = pan;
+  }
   let t = ctx.currentTime + 0.02;
   for (let i = 0; i < silabas; i++) {
-    const dur = 0.07 + Math.random() * 0.13;
-    const osc = ctx.createOscillator(); osc.type = 'sine';
-    const f0 = base * (0.92 + Math.random() * 0.16);
+    const dur = natEntre(cfg.dur);
+    const osc = ctx.createOscillator(); osc.type = cfg.tipo;
+    const f0 = base * (0.94 + Math.random() * 0.12);
     osc.frequency.setValueAtTime(f0, t);
-    osc.frequency.exponentialRampToValueAtTime(f0 * (1.12 + Math.random() * 0.25), t + dur * 0.45);
-    osc.frequency.exponentialRampToValueAtTime(f0 * (0.88 + Math.random() * 0.14), t + dur);
+    if (esp === 'paloma' || esp === 'buho') {
+      osc.frequency.exponentialRampToValueAtTime(f0 * 1.06, t + dur * 0.4);
+      osc.frequency.exponentialRampToValueAtTime(f0 * 0.92, t + dur);
+    } else if (esp === 'canario') {
+      osc.frequency.exponentialRampToValueAtTime(f0 * (i % 2 ? 0.88 : 1.18), t + dur);
+    } else {
+      osc.frequency.exponentialRampToValueAtTime(f0 * (1.1 + Math.random() * 0.28), t + dur * 0.45);
+      osc.frequency.exponentialRampToValueAtTime(f0 * (0.86 + Math.random() * 0.16), t + dur);
+    }
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.16 + Math.random() * 0.12, t + dur * 0.3);
+    g.gain.exponentialRampToValueAtTime(cfg.ganancia * (0.75 + Math.random() * 0.5), t + dur * 0.3);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    // cada canto nace un poco corrido en el estéreo, como otro pájaro
-    let destino = salida;
-    if (ctx.createStereoPanner) {
-      const p = ctx.createStereoPanner();
-      p.pan.value = Math.max(-1, Math.min(1, (Math.random() * 2 - 1) * 0.55));
-      p.connect(salida); destino = p;
-    }
     osc.connect(g); g.connect(destino);
     osc.start(t); osc.stop(t + dur + 0.03);
-    t += dur + 0.04 + Math.random() * 0.09;
+    t += dur + natEntre(cfg.pausa);
   }
 }
 function natCrearPajaros(salida, guardar, timers) {
-  const programar = () => {
-    natSilbido(salida);
-    timers.push(setTimeout(programar, 700 + Math.random() * 3200));
-  };
-  programar();
+  // Cada especie programa sus frases por su cuenta: mezcla automática
+  // con variedad. La casilla de cada especie manda en vivo; si ninguna
+  // está elegida, el módulo queda en silencio hasta elegir una.
+  Object.keys(NAT_PAJAROS).forEach(esp => {
+    const programar = () => {
+      const chk = document.querySelector('[data-pajaro-especie="' + esp + '"]');
+      if (!chk || chk.checked) natVozPajaro(salida, esp);
+      timers.push(setTimeout(programar, natEntre(NAT_PAJAROS[esp].espera)));
+    };
+    timers.push(setTimeout(programar, 200 + Math.random() * 1800));
+  });
 }
 function natAplicarPaneo(id) {
   const est = natEstado[id];
