@@ -361,13 +361,15 @@
 
 <details class="solfeggio-panel" id="meditacionSolfeggioPanel">
   <summary>Meditación Solfeggio<small>Estar · Sentir-me · Oír-Me — módulos aislados, multiselección</small></summary>
-  <p class="solfeggio-note">Cada módulo es independiente: enciende uno, dos o los tres a la vez y, dentro de cada uno, elige varias frecuencias. La secuencia las recorre en orden con fundidos suaves, en seno puro exacto, sin vibrato ni capas de música encima. Con <strong>Como canción</strong> activado, cada frecuencia se vuelve centro de una frase melódica tranquila —notas que respiran, armonía sencilla y pulso suave—; al desactivarlo vuelve el seno puro exacto. Con <strong>Bucle</strong> activado, cada módulo vuelve a empezar al terminar su lista, sin corte brusco; desactivado, cada módulo se detiene al completar su lista una vez. Etiquetas tradicionales, no hechos médicos. Volumen bajo por defecto, sobre todo en frecuencias altas.</p>
+  <p class="solfeggio-note">Cada módulo es independiente: enciende uno, dos o los tres a la vez y, dentro de cada uno, elige varias frecuencias. La secuencia las recorre en orden con fundidos suaves, en seno puro exacto, sin vibrato ni capas de música encima. Con <strong>Como canción</strong> activado, cada frecuencia se vuelve centro de una frase melódica tranquila —notas que respiran, armonía sencilla y pulso suave—; al desactivarlo vuelve el seno puro exacto. Con <strong>Transición ascendente</strong>, cada módulo sube de frecuencia en frecuencia, en orden creciente hasta la más alta elegida, con un deslizamiento suave entre paso y paso. La <strong>portadora crística</strong> opcional pone 963 Hz muy suave como base debajo de todo —nombre tradicional en el sistema de Victor, no hecho médico— y se apaga sin tocar lo demás. Con <strong>Bucle</strong> activado, cada módulo vuelve a empezar al terminar su lista, sin corte brusco; desactivado, cada módulo se detiene al completar su lista una vez. Etiquetas tradicionales, no hechos médicos. Volumen bajo por defecto, sobre todo en frecuencias altas.</p>
   <div class="med-modules" id="medModules"></div>
   <div class="control-row" style="margin-top:12px;align-items:end">
     <button type="button" id="medStartBtn" class="primary">Iniciar secuencia</button>
     <button type="button" id="medStopBtn">Detener</button>
     <label style="font-size:.85rem;color:var(--text)"><input type="checkbox" id="medBucle" checked> Bucle</label>
     <label style="font-size:.85rem;color:var(--text)"><input type="checkbox" id="medCancion"> Como canción</label>
+    <label style="font-size:.85rem;color:var(--text)"><input type="checkbox" id="medTransicion"> Transición ascendente</label>
+    <label style="font-size:.85rem;color:var(--text)"><input type="checkbox" id="medPortadora"> Portadora crística 963 Hz</label>
     <label style="font-size:.78rem;color:var(--muted)">Tempo de canción
       <select id="medTempo" aria-label="Tempo de canción"><option value="48">48 · muy tranquilo</option><option value="60" selected>60 · tranquilo</option><option value="72">72 · suave</option></select>
     </label>
@@ -3380,7 +3382,7 @@ const MED_MODULOS = [
   { id: 'oir', nombre: 'Oír-Me', desc: 'Escucha interna: claridad para oír la propia voz.', preseleccion: [741, 852, 963], segundos: 15, encendido: false }
 ];
 const medEstado = {}; // id -> {encendido, seleccion:Set, segundos, nivel, indice, timer, nodos}
-let medGain = null, medSonando = false, medBucle = true, medCancion = false, medTempo = 60;
+let medGain = null, medSonando = false, medBucle = true, medCancion = false, medTempo = 60, medTransicion = false, medPortadora = false, medPortadoraNodos = null;
 
 function medReadout(msg) {
   const el = document.getElementById('medReadout');
@@ -3432,6 +3434,7 @@ function medTerminarModulo(mod) {
   });
   if (medSonando && !pendientes) {
     medSonando = false;
+    medPortadoraDetener();
     medReadout('Secuencia completada. Activa Bucle para que vuelva a empezar sola, o pulsa Iniciar secuencia.');
     if (typeof florActualizar === 'function') florActualizar();
   } else {
@@ -3505,6 +3508,48 @@ function medTocarCancion(mod, hz, segundos) {
   }
   return { gain: bus, oscs };
 }
+
+// --- TRANSICIÓN ASCENDENTE + PORTADORA CRÍSTICA (opcionales) ---
+// Transición: la lista ya va en orden creciente (MED_FRECUENCIAS); al
+// activarla, un tono puente se desliza de la frecuencia anterior a la
+// siguiente hasta llegar a la más alta elegida. Portadora: 963 Hz muy
+// suave como base debajo de la secuencia, nombre tradicional del
+// sistema de Victor, no hecho médico; apagada, no toca el seno puro.
+function medPortadoraIniciar() {
+  if (!medPortadora || medPortadoraNodos || !ctx || !medGain) return;
+  const osc = ctx.createOscillator(); osc.type = 'sine';
+  osc.frequency.value = 963; // portadora base crística, exacta
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.012, ctx.currentTime + 3);
+  osc.connect(gain); gain.connect(medGain); osc.start();
+  medPortadoraNodos = { osc, gain };
+}
+function medPortadoraDetener() {
+  if (!medPortadoraNodos || !ctx) { medPortadoraNodos = null; return; }
+  const n = medPortadoraNodos; medPortadoraNodos = null;
+  n.gain.gain.cancelScheduledValues(ctx.currentTime);
+  n.gain.gain.setValueAtTime(Math.max(n.gain.gain.value, 0.0001), ctx.currentTime);
+  n.gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 1.5);
+  n.osc.stop(ctx.currentTime + 1.6);
+}
+function medTransicionPuente(mod, desdeHz, hastaHz, segundos) {
+  if (!medTransicion || !desdeHz || desdeHz === hastaHz) return null;
+  const est = medEstado[mod.id];
+  const dur = Math.min(5, Math.max(1.5, segundos / 3));
+  const osc = ctx.createOscillator(); osc.type = 'sine';
+  const t0 = ctx.currentTime;
+  osc.frequency.setValueAtTime(desdeHz, t0);
+  osc.frequency.exponentialRampToValueAtTime(hastaHz, t0 + dur);
+  const gain = ctx.createGain();
+  const nivel = 0.05 * est.nivel * medAtenuacion(hastaHz);
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.exponentialRampToValueAtTime(Math.max(nivel, 0.0002), t0 + dur * 0.35);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  osc.connect(gain); gain.connect(medGain);
+  osc.start(t0); osc.stop(t0 + dur + 0.05);
+  return osc;
+}
 function medTocarSiguiente(mod) {
   const est = medEstado[mod.id];
   if (!medSonando || !est.encendido) return;
@@ -3514,15 +3559,19 @@ function medTocarSiguiente(mod) {
     if (!medBucle) { medTerminarModulo(mod); return; }
     est.indice = 0; // bucle: vuelve a empezar; el fundido de abajo evita el corte
   }
-  const hz = lista[est.indice];
+  const hz = lista[est.indice]; // lista en orden creciente: sube hasta la más alta
+  const hzAnterior = est.sonandoHz;
+  const hzMaxima = lista[lista.length - 1];
   est.indice = est.indice + 1;
   const fundido = Math.min(3, est.segundos / 3);
   if (medCancion) {
     const nodosCancion = medTocarCancion(mod, hz, est.segundos);
+    const puenteC = medTransicionPuente(mod, hzAnterior, hz, est.segundos);
+    if (puenteC) nodosCancion.oscs.push(puenteC);
     medFundirFuera(est.nodos, Math.min(2, fundido));
     est.nodos = nodosCancion;
     est.sonandoHz = hz;
-    medStatus(mod, 'Como canción: ' + hz + ' Hz de centro · ' + SOLFEGGIO_PURO[hz] + ' · frase a ' + medTempo + ' pulsos/min · ' + est.segundos + ' s por frecuencia.');
+    medStatus(mod, 'Como canción: ' + hz + ' Hz de centro · ' + SOLFEGGIO_PURO[hz] + ' · frase a ' + medTempo + ' pulsos/min' + (medTransicion ? ' · transición ascendente hacia ' + hzMaxima + ' Hz' : '') + ' · ' + est.segundos + ' s por frecuencia.');
     est.timer = setTimeout(() => medTocarSiguiente(mod), est.segundos * 1000);
     medResumen();
     return;
@@ -3537,15 +3586,17 @@ function medTocarSiguiente(mod) {
   osc.connect(gain); gain.connect(medGain);
   osc.start();
   medFundirFuera(est.nodos, fundido);
-  est.nodos = { osc, gain };
+  const puente = medTransicionPuente(mod, hzAnterior, hz, est.segundos);
+  est.nodos = { osc, gain, oscs: puente ? [osc, puente] : [osc] };
   est.sonandoHz = hz;
-  medStatus(mod, 'Sonando: ' + hz + ' Hz · ' + SOLFEGGIO_PURO[hz] + ' · ' + est.segundos + ' s por frecuencia.');
+  medStatus(mod, 'Sonando: ' + hz + ' Hz · ' + SOLFEGGIO_PURO[hz] + (medTransicion ? ' · transición ascendente' + (hzAnterior && hzAnterior !== hz ? ' ' + hzAnterior + ' → ' + hz + ' Hz' : '') + ', hasta ' + hzMaxima + ' Hz' : '') + ' · ' + est.segundos + ' s por frecuencia.');
   est.timer = setTimeout(() => medTocarSiguiente(mod), est.segundos * 1000);
   medResumen();
 }
 function detenerMeditacion(silencioso) {
   if (!medSonando && !Object.values(medEstado).some(e => e.nodos)) return;
   medSonando = false;
+  medPortadoraDetener();
   MED_MODULOS.forEach(medDetenerModulo);
   if (!silencioso) medReadout('Secuencia detenida. Elige módulos y frecuencias, luego inicia.');
 }
@@ -3562,6 +3613,7 @@ function iniciarMeditacion() {
   if (!medGain) { medGain = ctx.createGain(); medGain.connect(masterGain); }
   medGain.gain.value = (Number(document.getElementById('medVolume').value) || 35) / 100;
   medSonando = true;
+  medPortadoraIniciar();
   MED_MODULOS.forEach(mod => {
     const est = medEstado[mod.id];
     est.indice = 0;
@@ -3664,6 +3716,19 @@ function iniciarMeditacion() {
   if (tempoSel) tempoSel.addEventListener('change', () => {
     medTempo = Number(tempoSel.value) || 60;
     if (medSonando && medCancion) iniciarMeditacion();
+  });
+  const transChk = document.getElementById('medTransicion');
+  if (transChk) transChk.addEventListener('change', () => {
+    medTransicion = transChk.checked;
+    medReadout(medTransicion ? 'Transición ascendente activa: cada módulo sube de frecuencia en frecuencia hasta la más alta elegida, con deslizamiento suave.' : 'Transición ascendente apagada: fundidos normales entre frecuencias.');
+    if (medSonando) medResumen();
+  });
+  const portChk = document.getElementById('medPortadora');
+  if (portChk) portChk.addEventListener('change', () => {
+    medPortadora = portChk.checked;
+    if (medPortadora && medSonando) medPortadoraIniciar();
+    if (!medPortadora) medPortadoraDetener();
+    medReadout(medPortadora ? 'Portadora crística lista: 963 Hz muy suave como base bajo la secuencia (nombre tradicional, no hecho médico).' : 'Portadora crística apagada.');
   });
   document.getElementById('medStartBtn').addEventListener('click', iniciarMeditacion);
   document.getElementById('medStopBtn').addEventListener('click', () => detenerMeditacion());
