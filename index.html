@@ -194,6 +194,18 @@
   .orch-item:has(input:checked){border-color:var(--accent);background:#12324a}
   body[data-mode="create"] .card[data-card="orchestra"]{order:2}
   body[data-mode="lab"] .card[data-card="orchestra"]{order:7}
+
+  /* Solfeggio puro: panel plegado, una frecuencia a la vez */
+  .solfeggio-panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:12px}
+  .solfeggio-panel summary{cursor:pointer;font-weight:600;color:var(--accent)}
+  .solfeggio-panel summary small{color:var(--muted);font-weight:400;margin-left:6px}
+  .solfeggio-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px;margin-top:10px}
+  .solfeggio-btn{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:9px;min-height:58px}
+  .solfeggio-btn strong{font-size:.95rem;color:var(--text);font-variant-numeric:tabular-nums}
+  .solfeggio-btn span{font-size:.72rem;color:var(--muted);font-weight:400;line-height:1.3}
+  .solfeggio-btn.active{border-color:var(--accent);box-shadow:0 0 0 2px rgba(56,189,248,.35);background:#12324a}
+  .solfeggio-readout{margin-top:10px;font-size:.82rem;color:var(--text);font-variant-numeric:tabular-nums}
+  .solfeggio-note{margin-top:4px;font-size:.75rem;color:var(--muted)}
 </style>
 </head>
 <body data-mode="create">
@@ -269,6 +281,27 @@
     </div>
   </details>
 </section>
+
+
+<details class="solfeggio-panel" id="solfeggioPanel">
+  <summary>Solfeggio puro<small>9 frecuencias · seno exacto, una a la vez, sin capas encima</small></summary>
+  <div class="solfeggio-grid" role="group" aria-label="Frecuencias Solfeggio puras">
+      <button type="button" class="solfeggio-btn" data-solfeggio-hz="174" aria-pressed="false"><strong>174 Hz</strong><span>Fundación · arraigo</span></button>
+      <button type="button" class="solfeggio-btn" data-solfeggio-hz="285" aria-pressed="false"><strong>285 Hz</strong><span>Renovación · restauración</span></button>
+      <button type="button" class="solfeggio-btn" data-solfeggio-hz="396" aria-pressed="false"><strong>396 Hz</strong><span>UT · Liberación de miedo y culpa</span></button>
+      <button type="button" class="solfeggio-btn" data-solfeggio-hz="417" aria-pressed="false"><strong>417 Hz</strong><span>RE · Cambio · deshacer bloqueos</span></button>
+      <button type="button" class="solfeggio-btn" data-solfeggio-hz="528" aria-pressed="false"><strong>528 Hz</strong><span>MI · Transformación · amor</span></button>
+      <button type="button" class="solfeggio-btn" data-solfeggio-hz="639" aria-pressed="false"><strong>639 Hz</strong><span>FA · Conexión · relaciones</span></button>
+      <button type="button" class="solfeggio-btn" data-solfeggio-hz="741" aria-pressed="false"><strong>741 Hz</strong><span>SOL · Claridad · expresión</span></button>
+      <button type="button" class="solfeggio-btn" data-solfeggio-hz="852" aria-pressed="false"><strong>852 Hz</strong><span>LA · Intuición · orden espiritual</span></button>
+      <button type="button" class="solfeggio-btn" data-solfeggio-hz="963" aria-pressed="false"><strong>963 Hz</strong><span>Conexión · unidad</span></button>
+  </div>
+  <div class="control-row" style="margin-top:10px">
+    <button type="button" id="solfeggioStopBtn">Detener</button>
+    <span class="solfeggio-readout" id="solfeggioReadout" aria-live="polite">Sin frecuencia activa. Toca una para escucharla en seno puro exacto.</span>
+  </div>
+  <p class="solfeggio-note">Etiquetas tradicionales de la escala Solfeggio moderna (las seis centrales, 396–852 Hz, llevan sílaba UT–LA; 174, 285 y 963 Hz se añadieron después). Son nombres tradicionales, no hechos médicos. Volumen bajo, sobre todo en 741, 852 y 963 Hz.</p>
+</details>
 
 <div class="grid">
   <details class="card" data-card="sound" data-modes="lab">
@@ -3092,6 +3125,71 @@ document.getElementById('recWavBtn').onclick = function() {
     this.classList.replace('success', 'danger');
   }
 };
+
+// --- SOLFEGGIO PURO: 9 frecuencias exactas, seno sin alteración ---
+// Sin afinación 440/432/matriz, sin cents, sin LFO/vibrato, sin filtro y
+// sin capas encima: oscilador senoidal directo al volumen maestro.
+// Una sola frecuencia a la vez; elegir otra reemplaza la anterior.
+const SOLFEGGIO_PURO = {
+  174: 'Fundación · arraigo',
+  285: 'Renovación · restauración',
+  396: 'UT · Liberación de miedo y culpa',
+  417: 'RE · Cambio · deshacer bloqueos',
+  528: 'MI · Transformación · amor',
+  639: 'FA · Conexión · relaciones',
+  741: 'SOL · Claridad · expresión',
+  852: 'LA · Intuición · orden espiritual',
+  963: 'Conexión · unidad'
+};
+let solfeggioNodes = null, solfeggioHzActivo = null;
+function solfeggioReadout(msg) {
+  const el = document.getElementById('solfeggioReadout');
+  if (el) el.textContent = msg;
+}
+function solfeggioMarcar() {
+  document.querySelectorAll('[data-solfeggio-hz]').forEach(btn => {
+    const activo = Number(btn.dataset.solfeggioHz) === solfeggioHzActivo;
+    btn.classList.toggle('active', activo);
+    btn.setAttribute('aria-pressed', activo ? 'true' : 'false');
+  });
+}
+function detenerSolfeggio(silencioso) {
+  if (solfeggioNodes && ctx) {
+    const nodes = solfeggioNodes; solfeggioNodes = null;
+    const now = ctx.currentTime;
+    nodes.gain.gain.cancelScheduledValues(now);
+    nodes.gain.gain.setValueAtTime(nodes.gain.gain.value, now);
+    nodes.gain.gain.linearRampToValueAtTime(0.0001, now + 0.3);
+    nodes.osc.stop(now + 0.35);
+  }
+  solfeggioHzActivo = null;
+  solfeggioMarcar();
+  if (!silencioso) solfeggioReadout('Sin frecuencia activa. Toca una para escucharla en seno puro exacto.');
+}
+function tocarSolfeggio(hz) {
+  if (!Object.prototype.hasOwnProperty.call(SOLFEGGIO_PURO, hz)) return;
+  if (solfeggioHzActivo === hz) { detenerSolfeggio(); return; }
+  initAudio();
+  if (ctx.state === 'suspended') ctx.resume();
+  if (typeof binNodes !== 'undefined' && binNodes && typeof stopBinaural === 'function') stopBinaural();
+  detenerSolfeggio(true);
+  const osc = ctx.createOscillator();
+  osc.type = 'sine';
+  osc.frequency.value = hz; // exacto: sin cents ni afinación global
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+  gain.gain.linearRampToValueAtTime(0.12, ctx.currentTime + 0.4);
+  osc.connect(gain); gain.connect(masterGain);
+  osc.start();
+  solfeggioNodes = { osc, gain };
+  solfeggioHzActivo = hz;
+  solfeggioMarcar();
+  solfeggioReadout('Sonando: ' + hz + ' Hz exactos · seno puro, sin alteración ni capas · etiqueta tradicional: ' + SOLFEGGIO_PURO[hz] + ' (nombre tradicional, no hecho médico). Toca la misma para detener.');
+}
+document.querySelectorAll('[data-solfeggio-hz]').forEach(btn => {
+  btn.addEventListener('click', () => tocarSolfeggio(Number(btn.dataset.solfeggioHz)));
+});
+document.getElementById('solfeggioStopBtn').addEventListener('click', () => detenerSolfeggio());
 </script>
 </body>
 </html>
