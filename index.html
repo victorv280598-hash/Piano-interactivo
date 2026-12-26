@@ -262,6 +262,9 @@
   #florVidaPanel[data-etapa="flor"] .flor-freq,
   #florVidaPanel[data-etapa="flor"] .flor-nat{opacity:1}
   .flor-freq,.flor-nat,.flor-modulo{transition:opacity .6s,fill .4s,stroke .4s}
+  summary{min-height:44px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .med-chip,.orch-item{min-height:40px;display:inline-flex;align-items:center}
+  .seq-btns button{min-width:40px;min-height:40px}
 </style>
 </head>
 <body data-mode="create">
@@ -291,7 +294,9 @@
       <button class="octave-extra" onclick="scrollToOctave(3)">Octava 3</button>
       <button class="octave-extra" onclick="scrollToOctave(5)">Octava 5</button>
     </div>
-    <div id="liveNoteDisplay" class="badge">Sonando: —</div>
+    <label style="display:flex;gap:6px;align-items:center">Volumen maestro<input type="range" id="masterVolumeTop" min="0" max="1" step="0.01" value="0.65" aria-label="Volumen maestro"></label>
+      <button type="button" id="stopAllBtn" class="danger">■ Detener todo</button>
+      <div id="liveNoteDisplay" class="badge">Sonando: —</div>
   </div>
   <div class="piano-scroll" id="pianoScroll" aria-label="Piano interactivo de C0 a C10"><div class="piano-keys" id="pianoKeys"></div></div>
 </section>
@@ -381,7 +386,7 @@
 </details>
 
 
-<details class="solfeggio-panel" id="florVidaPanel" data-etapa="flor" open>
+<details class="solfeggio-panel" id="florVidaPanel" data-etapa="flor">
   <summary>Semilla → Flor de la vida<small>mapa de la secuencia: módulos, frecuencias y sonidos</small></summary>
   <div class="flor-wrap">
     <div class="flor-etapas" role="group" aria-label="Etapa de la figura">
@@ -526,6 +531,8 @@
     <div class="control-row">
       <button id="toggleBinauralBtn" class="primary">Activar Pulso Binaural Estéreo</button>
       <button type="button" id="gammaPresetBtn">Preparar Gamma 40 Hz</button>
+      <button type="button" id="thetaPresetBtn">Preparar Theta 4 Hz</button>
+      <button type="button" id="deltaPresetBtn">Preparar Delta 2 Hz</button>
       <span style="font-size:.75rem;color:var(--muted)">Usa audífonos y volumen bajo. Preparar no enciende el pulso.</span>
     </div>
   </details>
@@ -795,7 +802,7 @@ const NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 const Q_LABELS = ['Q0','Q-5','Q+2','Q-3','Q+4','Q-1','Q-6','Q+1','Q-4','Q+3','Q-2','Q+5'];
 function getFreq(midi) {
   const mode = document.getElementById('tuningMode').value;
-  const cents = parseFloat(document.getElementById('microCents').value) || 0;
+  const cents = Math.max(-100, Math.min(100, parseFloat(document.getElementById('microCents').value) || 0));
   let baseFreq;
   if (mode === 'matrix') baseFreq = 20 * Math.pow(2, midi / 12);
   else if (mode === '432') baseFreq = 432 * Math.pow(2, (midi - 57) / 12);
@@ -866,7 +873,8 @@ for (let midi = 0; midi <= 120; midi++) {
   const key = document.createElement('div');
   key.className = isBlack ? 'key-black' : 'key-white';
   key.style.setProperty('--glow', color);
-  key.innerHTML = `<div class="key-dot" style="background:${color}"></div><strong>${noteName(midi)}</strong><span class="q-label">${Q_LABELS[noteIdx]}</span>`;
+  key.innerHTML = `<strong>${noteName(midi)}</strong><span class="q-label">${Q_LABELS[noteIdx]}</span>`;
+  key.style.borderTop = `6px solid ${color}`;
   key.setAttribute('role', 'button');
   key.setAttribute('aria-label', `Nota ${noteName(midi)}`);
   key.tabIndex = -1;
@@ -909,9 +917,10 @@ function noteOn(midi, source) {
   const cutoff = Math.min(18000, Math.max(200, cutoffBase * Math.sqrt(freq / 261.63)));
   filter.type = 'lowpass'; filter.Q.value = 0.707;
   filter.frequency.setValueAtTime(cutoff, now);
-  const A = parseFloat(document.getElementById('adsrA').value);
-  const D = parseFloat(document.getElementById('adsrD').value);
-  const S = parseFloat(document.getElementById('adsrS').value);
+  const clampNum = (v, lo, hi, def) => Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : def;
+  const A = clampNum(parseFloat(document.getElementById('adsrA').value), 0.005, 2, 0.02);
+  const D = clampNum(parseFloat(document.getElementById('adsrD').value), 0.05, 3, 0.25);
+  const S = clampNum(parseFloat(document.getElementById('adsrS').value), 0, 1, 0.5);
   // Compensación por RMS de forma de onda: igual pico no es igual sonoridad.
   const waveGain = { sine: 1, triangle: 1.1, sawtooth: 0.85, square: 0.7 }[osc.type] || 1;
   const peak = 0.34 * waveGain;
@@ -920,12 +929,12 @@ function noteOn(midi, source) {
   env.gain.exponentialRampToValueAtTime(Math.max(0.001, peak * S), now + A + D);
   const trem = ctx.createGain(); trem.gain.value = 1;
   const lfoTarget = document.getElementById('lfoTarget').value;
-  const lfoDepth = parseFloat(document.getElementById('lfoDepth').value) || 0;
+  const lfoDepth = Math.min(500, Math.max(0, parseFloat(document.getElementById('lfoDepth').value) || 0));
   let lfo = null, lfoGain = null;
   if (lfoTarget !== 'none') {
     lfo = ctx.createOscillator();
     lfoGain = ctx.createGain();
-    lfo.frequency.value = parseFloat(document.getElementById('lfoRate').value);
+    lfo.frequency.value = Math.min(25, Math.max(0.1, parseFloat(document.getElementById('lfoRate').value) || 4.5));
     lfo.connect(lfoGain);
     if (lfoTarget === 'pitch') {
       lfoGain.gain.value = lfoDepth; // cents vía detune, igual en todo el teclado
@@ -969,6 +978,7 @@ function noteOn(midi, source) {
       fifthOsc.start(now);
     }
   }
+  osc.onended = () => { try { osc.disconnect(); filter.disconnect(); env.disconnect(); trem.disconnect(); if (lfo) lfo.disconnect(); if (fifthOsc) fifthOsc.disconnect(); if (fifthEnv) fifthEnv.disconnect(); } catch (e) {} };
   activeNotes.set(midi, { osc, env, lfo, freq, fifthOsc, fifthEnv, intervalClave });
   updateMasterHeadroom();
   if (typeof seqCapture !== 'undefined' && seqCapture && !seqPlaying) {
@@ -982,7 +992,7 @@ function noteOff(midi) {
   const note = activeNotes.get(midi);
   if (!note) return;
   const now = ctx.currentTime;
-  const R = parseFloat(document.getElementById('adsrR').value);
+  const R = Number.isFinite(parseFloat(document.getElementById('adsrR').value)) ? Math.min(4, Math.max(0.05, parseFloat(document.getElementById('adsrR').value))) : 0.4;
   note.env.gain.cancelScheduledValues(now);
   note.env.gain.setValueAtTime(Math.max(0.0001, note.env.gain.value), now);
   note.env.gain.exponentialRampToValueAtTime(0.0001, now + R);
@@ -1019,7 +1029,7 @@ function updateLiveDisplay() {
 let binNodes = null;
 function updateBinauralButton() {
   const button = document.getElementById('toggleBinauralBtn');
-  button.textContent = binNodes ? 'Detener pulso binaural' : 'Activar pulso binaural';
+  button.textContent = binNodes ? 'Detener pulso binaural' : 'Activar Pulso Binaural Estéreo';
   button.classList.toggle('primary', !binNodes);
 }
 function stopBinaural() {
@@ -1131,10 +1141,10 @@ function renderSequence() {
       <span><strong>#${i+1}</strong> ${escapeHtml(ev.name)} <span style="color:var(--muted)">${escapeHtml(notes)}</span></span>
       <span>${ev.beats} pulsos</span>
       <span class="seq-btns">
-        <button data-act="up" data-i="${i}" title="Subir">↑</button>
-        <button data-act="down" data-i="${i}" title="Bajar">↓</button>
-        <button data-act="dup" data-i="${i}" title="Duplicar">⧉</button>
-        <button data-act="del" data-i="${i}" title="Borrar">✕</button>
+        <button data-act="up" data-i="${i}" aria-label="Subir paso" title="Subir">↑</button>
+        <button data-act="down" data-i="${i}" aria-label="Bajar paso" title="Bajar">↓</button>
+        <button data-act="dup" data-i="${i}" aria-label="Duplicar paso" title="Duplicar">⧉</button>
+        <button data-act="del" data-i="${i}" aria-label="Borrar paso" title="Borrar">✕</button>
       </span>
     </div>`;
   }).join('');
@@ -1184,7 +1194,7 @@ document.getElementById('captureBtn').onclick = function() {
 };
 document.getElementById('loadPresetSeqBtn').onclick = () => {
   const key = document.getElementById('classicalPreset').value;
-  if (!key) return;
+  if (!key) { seqStatus('Elige primero una progresión de la lista.'); return; }
   sequence = JSON.parse(JSON.stringify(CLASSICAL_WORKS[key]));
   renderSequence();
 };
@@ -1199,6 +1209,9 @@ function stopSequence() {
   seqStepTimeouts.forEach(clearTimeout);
   seqStepTimeouts = [];
   seqPlaying = false;
+  Array.from(activeNotes.keys()).forEach(m => noteOff(m)); // Detener sí silencia
+  const btn = document.getElementById('playSeqBtn');
+  if (btn) btn.textContent = '▶ Reproducir';
   document.querySelectorAll('.seq-item.playing').forEach(el => el.classList.remove('playing'));
 }
 document.getElementById('stopSeqBtn').onclick = stopSequence;
@@ -1207,6 +1220,7 @@ document.getElementById('playSeqBtn').onclick = function() {
   initAudio();
   stopSequence();
   seqPlaying = true;
+  this.textContent = '♪ Sonando… (toca para reiniciar)';
   let step = 0;
   const playStep = () => {
     if (!seqPlaying) return;
@@ -1246,7 +1260,8 @@ document.getElementById('saveSeqBtn').onclick = () => {
   if (sequence.length === 0) { seqStatus('La secuencia está vacía.'); return; }
   const all = readSavedSeqs();
   all[name] = { bpm: parseFloat(document.getElementById('seqBpm').value) || 75, sequence };
-  localStorage.setItem(SEQ_STORE_KEY, JSON.stringify(all));
+  try { localStorage.setItem(SEQ_STORE_KEY, JSON.stringify(all)); }
+  catch (e) { seqStatus('No se pudo guardar: almacenamiento del navegador lleno o bloqueado.'); return; }
   refreshSavedSeqs();
   document.getElementById('savedSeqs').value = name;
   seqStatus(`Secuencia «${name}» guardada en este navegador.`);
@@ -1264,9 +1279,9 @@ document.getElementById('loadSeqBtn').onclick = () => {
 document.getElementById('deleteSeqBtn').onclick = () => {
   const name = document.getElementById('savedSeqs').value;
   const all = readSavedSeqs();
-  if (!all[name]) return;
+  if (!all[name]) { seqStatus('No hay una secuencia guardada seleccionada para borrar.'); return; }
   delete all[name];
-  localStorage.setItem(SEQ_STORE_KEY, JSON.stringify(all));
+  try { localStorage.setItem(SEQ_STORE_KEY, JSON.stringify(all)); } catch (e) {}
   refreshSavedSeqs();
   seqStatus(`Secuencia «${name}» borrada.`);
 };
@@ -1286,12 +1301,12 @@ document.getElementById('importSeqFile').onchange = function() {
     const data = JSON.parse(text);
     const steps = Array.isArray(data) ? data : data.sequence;
     if (!Array.isArray(steps)) throw new Error('formato');
-    sequence = steps
+    sequence = steps.slice(0, 256)
       .filter(ev => ev && Array.isArray(ev.midis))
       .map(ev => ({
         name: String(ev.name || ev.midis.map(noteName).join(' ') || 'Silencio'),
         midis: ev.midis.filter(m => Number.isInteger(m) && m >= 0 && m <= 120),
-        beats: parseFloat(ev.beats) || 1
+        beats: Math.min(64, Math.max(0.25, parseFloat(ev.beats) || 1))
       }));
     if (data.bpm) document.getElementById('seqBpm').value = data.bpm;
     if (data.name) document.getElementById('seqName').value = data.name;
@@ -1519,7 +1534,15 @@ function orchCalibStop() {
 function orchStop() {
   orchCalibStop();
   clearTimeout(orchEndTimer);
-  if (orchGain) { try { orchGain.disconnect(); } catch (e) {} orchGain = null; }
+  if (orchGain) {
+    const g = orchGain; orchGain = null;
+    if (ctx) {
+      g.gain.cancelScheduledValues(ctx.currentTime);
+      g.gain.setValueAtTime(g.gain.value, ctx.currentTime);
+      g.gain.linearRampToValueAtTime(0.0001, ctx.currentTime + 0.08);
+      setTimeout(() => { try { g.disconnect(); } catch (e) {} }, 120);
+    } else { try { g.disconnect(); } catch (e) {} }
+  }
   document.getElementById('orchPlayBtn').textContent = '▶ Reproducir arreglo';
 }
 let orchNoiseBuffer = null;
@@ -1554,24 +1577,30 @@ function orchNote(inst, midi, start, dur, vol, pan, opts) {
   partials.filter(([mult]) => freq * mult < ctx.sampleRate * 0.475)
   .forEach(([mult, gain]) => {
     const osc = ctx.createOscillator();
-    osc.type = inst.wave; osc.detune.value = 0; osc.frequency.setValueAtTime(freq * mult, start);
+    osc.type = inst.wave; osc.detune.value = 0;
+    if (inst.id === 'bansuri' && !(opts && opts.pure)) {
+      // Bend de entrada: llega desde ~35 cents abajo y se asienta.
+      osc.frequency.setValueAtTime(freq * mult * Math.pow(2, -35 / 1200), start);
+      osc.frequency.exponentialRampToValueAtTime(freq * mult, start + 0.18);
+    } else osc.frequency.setValueAtTime(freq * mult, start);
     const env = ctx.createGain();
     const peak = gain;
     env.gain.setValueAtTime(0.0001, start);
     env.gain.linearRampToValueAtTime(peak, start + inst.attack);
     if (pluck) env.gain.exponentialRampToValueAtTime(0.0001, start + Math.min(dur + inst.release, inst.release + 0.4));
     else {
-      env.gain.setValueAtTime(peak * 0.85, Math.max(start + inst.attack, start + dur - 0.05));
+      env.gain.linearRampToValueAtTime(peak * 0.85, Math.max(start + inst.attack, start + dur - 0.05));
       env.gain.exponentialRampToValueAtTime(0.0001, start + dur + inst.release);
     }
     if (inst.vibrato && !(opts && opts.pure)) {
       const lfo = ctx.createOscillator(), lfoGain = ctx.createGain();
       lfo.frequency.value = inst.vibrato;
       // Bansuri: vibrato real tardío (±5 cents aprox.); los demás, vibrato mínimo.
-      const vibDepth = inst.id === 'bansuri' ? 0.003 : 0.00001;
+      // Vibrato en cents vía detune: todos los parciales vibran igual.
+      const vibCents = inst.id === 'bansuri' ? 5.2 : 0.02;
       lfoGain.gain.setValueAtTime(0, start);
-      lfoGain.gain.linearRampToValueAtTime(freq * vibDepth, start + 0.45);
-      lfo.connect(lfoGain); lfoGain.connect(osc.frequency);
+      lfoGain.gain.linearRampToValueAtTime(vibCents, start + 0.45);
+      lfo.connect(lfoGain); lfoGain.connect(osc.detune);
       lfo.start(start); lfo.stop(start + dur + inst.release + 0.1);
     }
     osc.connect(env); env.connect(filter);
@@ -1590,7 +1619,8 @@ function orchNote(inst, midi, start, dur, vol, pan, opts) {
     if (inst.id === 'bansuri') nFilter.Q.value = 0.8;
     const nEnv = ctx.createGain();
     const nDur = inst.role === 'percusion' ? Math.min(dur, 0.18) : dur;
-    nEnv.gain.setValueAtTime(inst.noise * 0.5, start);
+    nEnv.gain.setValueAtTime(0.0001, start);
+    nEnv.gain.linearRampToValueAtTime(inst.noise * 0.5, start + 0.03);
     nEnv.gain.exponentialRampToValueAtTime(0.0001, start + nDur + 0.05);
     noise.connect(nFilter); nFilter.connect(nEnv); nEnv.connect(out);
     noise.start(start); noise.stop(start + nDur + 0.1);
@@ -1630,7 +1660,7 @@ function orchCalibrate() {
   btn.textContent = '■ Detener calibración';
   const a4 = orchActiveA4();
   const micro = parseFloat(document.getElementById('microCents').value) || 0;
-  const stepMs = 600;
+  const stepMs = 900;
   chosen.forEach((inst, i) => {
     orchCalibTimers.push(setTimeout(() => {
       const ref = orchReferenceIdx(inst);
@@ -1644,7 +1674,7 @@ function orchCalibrate() {
   orchCalibTimers.push(setTimeout(() => {
     orchStop();
     status.textContent = orchCalibStatusText() + ' · ' + chosen.length +
-      (chosen.length === 1 ? ' instrumento verificado' : ' instrumentos verificados');
+      (chosen.length === 1 ? ' instrumento escuchado' : ' instrumentos escuchados');
   }, chosen.length * stepMs + 500));
 }
 (function orchInit() {
@@ -1658,7 +1688,7 @@ function orchCalibrate() {
       (defaults.includes(i.id) ? ' checked' : '') + '> ' + escapeHtml(i.name) + '</label>'
     ).join('') + '</div></div>'
   ).join('');
-  groupsEl.addEventListener('change', () => { orchStop(); orchAutoAdjust(); });
+  groupsEl.addEventListener('change', () => { orchStop(); orchUpdateCalibStatus(); document.getElementById('orchStatus').textContent = 'Instrumentos actualizados. Pulsa Autoajustar o Reproducir arreglo para cargar la progresión; tu secuencia no se tocó.'; });
   document.querySelectorAll('[data-orch-section]').forEach(btn => {
     btn.addEventListener('click', () => {
       orchSection = btn.dataset.orchSection;
@@ -1667,16 +1697,16 @@ function orchCalibrate() {
         b.classList.toggle('active', active);
         b.setAttribute('aria-pressed', String(active));
       });
-      orchStop(); orchAutoAdjust();
+      orchStop(); orchUpdateCalibStatus();
     });
   });
   document.getElementById('orchAllBtn').onclick = () => {
     document.querySelectorAll('[data-orch-inst]').forEach(el => { el.checked = true; });
-    orchStop(); orchAutoAdjust();
+    orchStop(); orchUpdateCalibStatus();
   };
   document.getElementById('orchClearBtn').onclick = () => {
     document.querySelectorAll('[data-orch-inst]').forEach(el => { el.checked = false; });
-    orchStop(); orchAutoAdjust();
+    orchStop(); orchUpdateCalibStatus();
   };
   document.getElementById('orchAdjustBtn').onclick = () => { orchStop(); orchAutoAdjust(); };
   document.getElementById('orchPlayBtn').onclick = orchPlay;
@@ -2299,9 +2329,14 @@ function applyPreset(preset, scope = currentScope, options = {}) {
   } finally {
     applyingPreset = false;
   }
-  currentPresetId = state.id;
-  currentPresetName = state.name;
-  baselineState = captureState({ id: state.id, name: state.name, category: state.category, description: state.description });
+  if (scope === 'all') {
+    currentPresetId = state.id;
+    currentPresetName = state.name;
+    baselineState = captureState({ id: state.id, name: state.name, category: state.category, description: state.description });
+  } else {
+    document.getElementById('dynamicHint').textContent =
+      'Se aplicó solo ' + (scope === 'sound' ? 'el sonido' : 'lo visual') + ' de «' + state.name + '»; el resto quedó como estaba.';
+  }
   renderPresetCards();
   updateUndoButton();
   persistUiState();
@@ -2315,6 +2350,7 @@ function comparableState(state) {
   delete copy.category;
   delete copy.description;
   copy.binaural.enabled = false;
+  if (copy.piano) delete copy.piano.centerOctave;
   return JSON.stringify(copy);
 }
 function isPresetModified() {
@@ -2496,12 +2532,13 @@ document.getElementById('applyUserPresetBtn').addEventListener('click', () => {
   const id = document.getElementById('userPresetSelect').value;
   const preset = readUserPresets()[id];
   if (preset) applyPreset(preset, currentScope);
+  else document.getElementById('dynamicHint').textContent = 'Elige primero una configuración guardada.';
 });
 document.getElementById('renameUserPresetBtn').addEventListener('click', () => {
   const id = document.getElementById('userPresetSelect').value;
   const name = document.getElementById('userPresetName').value.trim();
   const presets = readUserPresets();
-  if (!presets[id] || !name) return;
+  if (!presets[id] || !name) { document.getElementById('dynamicHint').textContent = 'Elige una guardada y escribe el nombre nuevo para renombrar.'; return; }
   presets[id] = normalizePreset({ ...presets[id], name });
   writeUserPresets(presets);
   refreshUserPresets(id);
@@ -2514,13 +2551,16 @@ document.getElementById('renameUserPresetBtn').addEventListener('click', () => {
 document.getElementById('deleteUserPresetBtn').addEventListener('click', () => {
   const id = document.getElementById('userPresetSelect').value;
   const presets = readUserPresets();
-  if (!presets[id]) return;
+  if (!presets[id]) { document.getElementById('dynamicHint').textContent = 'Elige primero una configuración guardada para borrar.'; return; }
   delete presets[id];
   writeUserPresets(presets);
   refreshUserPresets();
   document.getElementById('dynamicHint').textContent = 'Configuración guardada borrada.';
 });
 document.getElementById('exportUserPresetBtn').addEventListener('click', () => {
+  const id = document.getElementById('userPresetSelect').value;
+  const saved = readUserPresets()[id];
+  if (saved) { downloadJson(`${slugifyPresetName(saved.name)}.json`, normalizePreset(saved)); return; }
   const name = document.getElementById('userPresetName').value.trim() || currentPresetName;
   const state = captureState({ id: slugifyPresetName(name), name, category: 'Personal' });
   downloadJson(`${slugifyPresetName(name)}.json`, state);
@@ -2544,10 +2584,11 @@ document.getElementById('importUserPresetFile').addEventListener('change', funct
 document.getElementById('gammaPresetBtn').addEventListener('click', () => {
   setControlValue('binBase', 250);
   setControlValue('binBeat', 40);
-  setControlValue('waveType', 'sine');
   currentBinauralPrepared = true;
   updateDynamicStatus();
-  document.getElementById('dynamicHint').textContent = 'Gamma 40 Hz quedó preparado, no encendido. Actívalo solo con audífonos y volumen bajo.';
+  document.getElementById('dynamicHint').textContent = (typeof binNodes !== 'undefined' && binNodes)
+    ? 'Gamma 40 Hz preparado: detén y vuelve a activar el pulso para escucharlo. Volumen bajo y con audífonos.'
+    : 'Gamma 40 Hz quedó preparado, no encendido. Actívalo solo con audífonos y volumen bajo.';
 });
 document.addEventListener('input', event => {
   if (applyingPreset) return;
@@ -2676,8 +2717,10 @@ function playJustInterval() {
   const now = ctx.currentTime;
   const rootMidi = activeNotes.size
     ? Math.min(...activeNotes.keys()) : lastFifthRootMidi;
-  const ac = calcularAcusticaVisual(rootMidi, intervaloActivo());
-  [[ac.f1, 0.28], [ac.f2, 0.19]]
+  const clave = intervaloActivo();
+  const f1Exacta = getFreq(rootMidi);
+  const f2Exacta = f1Exacta * (INTERVALOS[clave].p / INTERVALOS[clave].q);
+  (clave === 'unisono' ? [[f1Exacta, 0.28]] : [[f1Exacta, 0.28], [f2Exacta, 0.19]])
     .filter(([freq]) => freq < ctx.sampleRate * 0.475)
     .forEach(([freq, peak]) => {
     const o = ctx.createOscillator(), g = ctx.createGain();
@@ -2686,6 +2729,7 @@ function playJustInterval() {
     g.gain.linearRampToValueAtTime(peak, now + 0.02);
     g.gain.exponentialRampToValueAtTime(0.0001, now + 1.8);
     o.connect(g); g.connect(masterGain);
+    o.onended = () => { try { o.disconnect(); g.disconnect(); } catch (e) {} };
     o.start(now); o.stop(now + 1.85);
   });
 }
@@ -2712,7 +2756,7 @@ const JUST_INTERVALS = [
   { semitones: 4, ratio: '5:4', name: '3ª mayor', value: 5/4, color: '#8dff00' },
   { semitones: 5, ratio: '4:3', name: '4ª justa', value: 4/3, color: '#00e676' },
   { semitones: 6, ratio: '7:5', name: '5ª disminuida', value: 7/5, color: '#00e5b0' },
-  { semitones: 7, ratio: '3:2', name: '5ª justa', value: 3/2, color: '#00d5ff' },
+  { semitones: 7, ratio: '3:2', name: '5ª perfecta', value: 3/2, color: '#00d5ff' },
   { semitones: 8, ratio: '8:5', name: '6ª menor', value: 8/5, color: '#008cff' },
   { semitones: 9, ratio: '5:3', name: '6ª mayor', value: 5/3, color: '#001eff' },
   { semitones: 10, ratio: '7:4', name: '7ª menor', value: 7/4, color: '#6a00ff' },
@@ -3124,7 +3168,7 @@ function renderVisuals() {
       cymCtx.stroke();
     });
   }
-  if (layers.cymatic || mode === 'fifth') drawCymaticPattern(0, false, 1, 1);
+  if (layers.cymatic) drawCymaticPattern(0, false, 1, 1);
 
   // Capa: caleidoscopio (el patrón repetido con simetría y espejo)
   if (layers.kaleido && mode !== 'fifth') {
@@ -3223,7 +3267,7 @@ function renderVisuals() {
     }
     const centroid = sumMag > 0 ? sumWeighted / sumMag : 0;
     // Bandas logarítmicas 20 Hz-20 kHz: todo el rango visible en el canvas
-    const bands = 96, logMin = Math.log(20), logMax = Math.log(20000);
+    const bands = 48, logMin = Math.log(20), logMax = Math.log(20000);
     const barW = sw / bands;
     for (let band = 0; band < bands; band++) {
       const fLo = Math.exp(logMin + (logMax - logMin) * band / bands);
@@ -3268,7 +3312,8 @@ function renderVisuals() {
 renderVisuals();
 
 document.getElementById('exportCsvBtn').onclick = () => {
-  const csv = 'Timestamp,Peak_Hz,Centroid_Hz\n' + telemetryLog.slice(-500)
+  if (!telemetryLog.length) { document.getElementById('dynamicHint').textContent = 'Aún no hay telemetría: abre el analizador en modo Espectro y toca una nota.'; return; }
+  const csv = 'Fecha,Pico_Hz,Centroide_Hz\n' + telemetryLog.slice(-500)
     .map(r => `${r.t},${r.peakHz},${r.centroid}`).join('\n');
   const blob = new Blob([csv], { type: 'text/csv' });
   const a = document.createElement('a');
@@ -3279,8 +3324,13 @@ document.getElementById('exportCsvBtn').onclick = () => {
 document.getElementById('recWavBtn').onclick = function() {
   initAudio();
   if (!isRecording) {
+    if (typeof MediaRecorder === 'undefined') {
+      document.getElementById('dynamicHint').textContent = 'Este navegador no permite grabar audio aquí.';
+      return;
+    }
     recordedChunks = [];
-    mediaRecorder = new MediaRecorder(destStream.stream);
+    try { mediaRecorder = new MediaRecorder(destStream.stream); }
+    catch (e) { document.getElementById('dynamicHint').textContent = 'No se pudo iniciar la grabación en este navegador.'; return; }
     mediaRecorder.ondataavailable = e => { if (e.data.size > 0) recordedChunks.push(e.data); };
     mediaRecorder.onstop = () => {
       const mime = mediaRecorder.mimeType || 'audio/webm';
@@ -3299,7 +3349,7 @@ document.getElementById('recWavBtn').onclick = function() {
   } else {
     mediaRecorder.stop();
     isRecording = false;
-    this.textContent = '● Grabar audio';
+    this.textContent = '● Grabar sesión';
     this.classList.replace('success', 'danger');
   }
 };
@@ -3338,6 +3388,7 @@ function detenerSolfeggio(silencioso) {
     nodes.gain.gain.cancelScheduledValues(now);
     nodes.gain.gain.setValueAtTime(nodes.gain.gain.value, now);
     nodes.gain.gain.linearRampToValueAtTime(0.0001, now + 0.3);
+    nodes.osc.onended = () => { try { nodes.osc.disconnect(); nodes.gain.disconnect(); } catch (e) {} };
     nodes.osc.stop(now + 0.35);
   }
   solfeggioHzActivo = null;
@@ -3434,6 +3485,7 @@ function medTerminarModulo(mod) {
   });
   if (medSonando && !pendientes) {
     medSonando = false;
+    medBotonEstado();
     medPortadoraDetener();
     medReadout('Secuencia completada. Activa Bucle para que vuelva a empezar sola, o pulsa Iniciar secuencia.');
     if (typeof florActualizar === 'function') florActualizar();
@@ -3534,7 +3586,7 @@ function medPortadoraDetener() {
   n.osc.stop(ctx.currentTime + 1.6);
 }
 function medTransicionPuente(mod, desdeHz, hastaHz, segundos) {
-  if (!medTransicion || !desdeHz || desdeHz === hastaHz) return null;
+  if (!medTransicion || !desdeHz || desdeHz >= hastaHz) return null; // solo asciende; al cerrar bucle, fundido
   const est = medEstado[mod.id];
   const dur = Math.min(5, Math.max(1.5, segundos / 3));
   const osc = ctx.createOscillator(); osc.type = 'sine';
@@ -3552,6 +3604,7 @@ function medTransicionPuente(mod, desdeHz, hastaHz, segundos) {
 }
 function medTocarSiguiente(mod) {
   const est = medEstado[mod.id];
+  if (est.timer) { clearTimeout(est.timer); est.timer = null; } // nunca dos cadenas
   if (!medSonando || !est.encendido) return;
   const lista = medSeleccion(mod);
   if (!lista.length) { medDetenerModulo(mod); medResumen(); return; }
@@ -3593,12 +3646,22 @@ function medTocarSiguiente(mod) {
   est.timer = setTimeout(() => medTocarSiguiente(mod), est.segundos * 1000);
   medResumen();
 }
+function medBotonEstado() {
+  const btn = document.getElementById('medStartBtn');
+  if (btn) btn.textContent = medSonando ? '♪ Secuencia sonando… (toca para reiniciar)' : 'Iniciar secuencia';
+}
 function detenerMeditacion(silencioso) {
-  if (!medSonando && !Object.values(medEstado).some(e => e.nodos)) return;
   medSonando = false;
   medPortadoraDetener();
   MED_MODULOS.forEach(medDetenerModulo);
+  medBotonEstado();
+  if (typeof florActualizar === 'function') florActualizar();
   if (!silencioso) medReadout('Secuencia detenida. Elige módulos y frecuencias, luego inicia.');
+}
+function medRevisarHuerfana() {
+  if (!medSonando) return;
+  const activos = MED_MODULOS.some(m => medEstado[m.id].encendido && medSeleccion(m).length);
+  if (!activos) detenerMeditacion(); // sin módulos, la portadora no queda sola
 }
 function iniciarMeditacion() {
   const activos = MED_MODULOS.filter(m => medEstado[m.id].encendido && medSeleccion(m).length);
@@ -3613,6 +3676,7 @@ function iniciarMeditacion() {
   if (!medGain) { medGain = ctx.createGain(); medGain.connect(masterGain); }
   medGain.gain.value = (Number(document.getElementById('medVolume').value) || 35) / 100;
   medSonando = true;
+  medBotonEstado();
   medPortadoraIniciar();
   MED_MODULOS.forEach(mod => {
     const est = medEstado[mod.id];
@@ -3662,6 +3726,7 @@ function iniciarMeditacion() {
       if (medSonando) {
         if (est.encendido && medSeleccion(mod).length) { est.indice = 0; est.terminado = false; medTocarSiguiente(mod); }
         else medDetenerModulo(mod);
+        medRevisarHuerfana();
         medResumen();
       } else {
         medStatus(mod, est.encendido ? 'Encendido · listo para iniciar.' : 'Apagado.');
@@ -3675,6 +3740,7 @@ function iniciarMeditacion() {
         if (typeof florActualizar === 'function') florActualizar();
         if (medSonando && est.encendido && !medSeleccion(mod).length) medDetenerModulo(mod);
         if (medSonando && est.encendido && medSeleccion(mod).length && !est.nodos && !est.terminado) { est.indice = 0; medTocarSiguiente(mod); }
+        medRevisarHuerfana();
         medResumen();
       });
     });
@@ -4037,6 +4103,40 @@ document.querySelectorAll('[data-flor-etapa]').forEach(btn => {
     });
   });
 });
+// --- Consolidación 2026-12-23: parada global, volumen accesible, binaural 4/2 ---
+(function consolidacionVictor() {
+  const top = document.getElementById('masterVolumeTop');
+  const main = document.getElementById('masterVolume');
+  if (top && main) {
+    top.value = main.value;
+    top.addEventListener('input', () => { main.value = top.value; updateMasterHeadroom(); });
+    main.addEventListener('input', () => { top.value = main.value; });
+  }
+  const prepararBinaural = (base, beat, nombre) => {
+    setControlValue('binBase', base);
+    setControlValue('binBeat', beat);
+    currentBinauralPrepared = true;
+    updateDynamicStatus();
+    document.getElementById('dynamicHint').textContent =
+      nombre + ' preparado, no encendido. Actívalo solo con audífonos y volumen bajo.';
+  };
+  const theta = document.getElementById('thetaPresetBtn');
+  if (theta) theta.addEventListener('click', () => prepararBinaural(150, 4, 'Theta 4 Hz (meditar)'));
+  const delta = document.getElementById('deltaPresetBtn');
+  if (delta) delta.addEventListener('click', () => prepararBinaural(120, 2, 'Delta 2 Hz (dormir)'));
+  const stopAll = document.getElementById('stopAllBtn');
+  if (stopAll) stopAll.addEventListener('click', () => {
+    stopSequence();
+    if (typeof orchStop === 'function') orchStop();
+    if (typeof binNodes !== 'undefined' && binNodes && typeof stopBinaural === 'function') stopBinaural();
+    if (typeof detenerSolfeggio === 'function') detenerSolfeggio(true);
+    if (typeof detenerMeditacion === 'function') detenerMeditacion(true);
+    document.querySelectorAll('[data-nat-toggle]:checked').forEach(chk => {
+      chk.checked = false; chk.dispatchEvent(new Event('change'));
+    });
+    document.getElementById('dynamicHint').textContent = 'Todo detenido: piano, secuencia, orquesta, binaural, Solfeggio, meditación y sonidos con paneo.';
+  });
+})();
 </script>
 </body>
 </html>
